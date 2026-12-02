@@ -20,10 +20,10 @@
     var script = document.createElement('script');
     script.src = 'https://giscus.app/client.js';
     // 请在 https://giscus.app/ 获取您的配置
-    script.setAttribute('data-repo', 'kern-crates/mdbook-template');
-    script.setAttribute('data-repo-id', 'R_kgDOUY5VIw');
-    script.setAttribute('data-category', 'General');
-    script.setAttribute('data-category-id', 'DIC_kwDOUY5VI84DFf69');
+    script.setAttribute('data-repo', 'os-checker/asterinas-notes');
+    script.setAttribute('data-repo-id', 'R_kgDOWEBOUg');
+    script.setAttribute('data-category', 'Q&A');
+    script.setAttribute('data-category-id', 'DIC_kwDOWEBOUs4DMeSJ');
     script.setAttribute('data-mapping', 'pathname');
     script.setAttribute('data-strict', '1');
     script.setAttribute('data-reactions-enabled', '1');
