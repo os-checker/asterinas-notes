@@ -1,0 +1,5 @@
+#mdbook-content main {
+    width: 75%;
+    max-width: none;
+    margin-inline: auto;
+}
