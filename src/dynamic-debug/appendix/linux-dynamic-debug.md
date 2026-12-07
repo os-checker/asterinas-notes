@@ -227,6 +227,36 @@ Linux 没有用单一机制解决所有难点，而是把成本分摊到构建�
 
 这套设计把频繁发生的关闭态检查做轻，把少量发生的配置操作做重；它没有消除启用大量日志后的格式化、日志缓冲区写入和时序扰动成本。下面按实现链路展开各环节。
 
+### 关键数据与结构
+
+实现的核心对象分为三层：**调用点描述符**记录每条日志站点的信息与状态；**模块目录表**组织描述符，供枚举和匹配；**查询对象**承载一次控制命令的筛选条件。特殊 ELF section 将编译期静态数据连接到运行时目录。
+
+| 名称 | 定义位置 | 作用 |
+|---|---|---|
+| `__dyndbg` | `include/linux/dynamic_debug.h` 中的站点宏；内建 section 边界由 linker script 提供 | 存放每个 Dynamic Debug 调用点的 `_ddebug` 描述符。内核通过 `__start___dyndbg` / `__stop___dyndbg` 获取内建站点范围；模块装载器从模块 ELF section 提取对应范围。 |
+| `__dyndbg_classes` | `DECLARE_DYNDBG_CLASSMAP()` 宏 | 存放模块声明的 class 名称映射及类型、基准 ID 等信息，使 `class NAME` 能匹配显式分类的调用点。 |
+| `struct _ddebug` | `include/linux/dynamic_debug.h` | 一个调用点一份。包含 `modname`、`function`、`filename`、`format`、行号、`class_id` 和 flags；配置 `CONFIG_JUMP_LABEL` 时还嵌有 static key。`p` 位决定是否打印，其他 flags 控制模块名、函数名、文件名、行号、线程号前缀或调用栈。 |
+| `struct _ddebug_info` | `include/linux/dynamic_debug.h`，并由 `struct module` 持有 | 描述某个内建或模块 ELF section 的描述符/类别映射指针及数量，是模块加载器与 Dynamic Debug 注册逻辑之间的数据载体。 |
+| `struct ddebug_table` | `lib/dynamic_debug.c` | 运行时的模块级目录节点：保存模块名、该模块的描述符数组及数量，并连接其 class maps；多个 table 组成全局 `ddebug_tables` 链表。 |
+| `struct ddebug_query` | `lib/dynamic_debug.c` | 一条筛选命令解析后的条件集合，包括文件、模块、函数、格式、class 和起止行号。多个条件在匹配时共同生效。 |
+| `struct flag_settings` | `lib/dynamic_debug.c` | 保存 flags 目标值和 mask，表达 `+`、`-`、`=` 三种修改语义，再用于计算站点的新 flags。 |
+| `ddebug_lock` | `lib/dynamic_debug.c` | 互斥锁，串行保护目录表增删、目录遍历与查询修改；它不位于每次 `pr_debug()` 的调用热路径。 |
+
+主要函数按职责可以这样定位：
+
+| 函数/宏 | 作用 |
+|---|---|
+| `DEFINE_DYNAMIC_DEBUG_METADATA_CLS()` | 在调用点生成并初始化 `_ddebug`，放入 `__dyndbg`；无 class 的调用点使用默认 class ID。 |
+| `DYNAMIC_DEBUG_BRANCH()` | 运行时调用点开关；使用 static branch 或 flags 条件分支。 |
+| `ddebug_add_module()` / `ddebug_remove_module()` | 将内建或模块站点表加入全局目录，或在模块卸载时移除。 |
+| `ddebug_parse_query()` / `ddebug_parse_flags()` | 将控制文本转换为选择条件和 flags 操作。 |
+| `ddebug_change()` | 遍历匹配表和站点，应用选择器、更新 flags，并在需要时启停对应 static key。 |
+| `ddebug_proc_write()` | 接收 control 文件写入，复制用户命令文本并交给查询执行器。 |
+| `ddebug_proc_show()` 与 `ddebug_proc_start/next/stop()` | 通过 `seq_file` 遍历并格式化输出当前站点目录。 |
+| `__dynamic_pr_debug()` / `__dynamic_dev_dbg()` | 站点启用后格式化可选前缀，并将消息交给 printk 或设备 printk 路径。 |
+
+可将基本关联关系简化为：`__dyndbg` 中的描述符 → 按模块分组的 `ddebug_table` → `ddebug_query` 选择匹配站点 → 修改 `_ddebug.flags` / static key → 站点宏转入 `__dynamic_*_dbg()` 输出。这样查找目录和解释控制命令的成本只在管理路径发生，日志执行路径直接使用调用点自己的描述符和开关。
+
 ### 1. 配置决定调试宏如何展开
 
 `include/linux/printk.h` 根据配置定义 `pr_debug()`：
