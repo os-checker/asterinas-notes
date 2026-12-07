@@ -20,6 +20,66 @@ mount -t debugfs none /sys/kernel/debug
 
 挂载根目录默认仅 root 可访问；挂载时可以使用 `uid`、`gid`、`mode` 调整权限。每个节点的访问权限还由创建时设置的 mode 控制。权限设置并不能替代对写回调的安全审查：写入调试文件可能改变硬件、内核状态或触发操作。
 
+## `fs/debugfs` 实现设计
+
+本节依据本机 `~/linux/fs/debugfs/` 的实现，主要涉及 `inode.c`、`file.c`、`internal.h` 和 `Makefile`。整体结构是一个精简的内存型伪文件系统：DebugFS 提供 VFS 节点、dentry/inode 管理、权限和 file-operation 分发；实际文件内容和读写行为由注册该节点的子系统回调负责。它没有一套通用的数据存储层。
+
+### 文件系统注册与挂载
+
+`Makefile` 将实现拆为 `inode.o` 和 `file.o`，仅在 `CONFIG_DEBUG_FS` 下编译。初始化时，`inode.c` 注册名为 `debugfs` 的 `file_system_type`，并在 sysfs 的 kernel 对象下创建 `/sys/kernel/debug` 挂载点。启动参数 `debugfs=off` 可关闭该功能；配置启用时默认注册。debugfs 使用单一 superblock（`get_tree_single()`），首次创建节点时通过 `simple_pin_fs()` 保持文件系统挂载实例存在，删除节点时相应释放引用。
+
+挂载参数由 fs_context 解析，支持 `uid`、`gid`、`mode` 和 `source`。默认根目录 mode 为 `0700`；挂载/重新配置时可调整根 inode 的属主和权限。实现还在 kernel lockdown 状态下限制修改 debugfs 节点的 mode/uid/gid，并在打开文件时对可能写入、ioctl、mmap 等可改变状态的接口执行 lockdown 检查。
+
+### 节点与 inode 表示
+
+`debugfs_create_dir()`、文件创建接口、符号链接和 automount 接口最终在同一棵 dentry 树下创建节点。实现使用通用 `simple_*` VFS 辅助函数处理查找、创建、移除和匿名 superblock 的常见工作；创建时分配专用 inode，并将调用方传入的 `data` 放入 `inode->i_private`，供文件操作回调取得对象上下文。
+
+`debugfs_inode_info` 嵌入 VFS inode，并额外保存真实 `file_operations` 或较轻量的 `debugfs_short_fops`、辅助数据以及 automount 回调。inode 的操作表由节点类型决定：普通文件、目录和符号链接分别使用对应 inode operations；目录查找委托 `simple_lookup`，符号链接通过 `simple_get_link` 解析。DebugFS 也允许创建自动挂载点，路径遍历进入该节点时才调用注册的 automount 函数。
+
+创建接口返回 `dentry`，错误以 `ERR_PTR` 表示；debugfs 不可用时，创建路径会失败。DebugFS 通常是驱动的可选诊断功能，调用方应能在节点创建失败时继续正常工作。调用方负责记录成功创建的节点，并在对象销毁或模块卸载时移除。
+
+### 接入 VFS 的完整路径
+
+DebugFS 并不绕过 VFS，也不是用户态直接调用驱动回调。它先把自身注册成 VFS 可识别的文件系统类型，再创建常驻的 superblock 和根 dentry；驱动通过 DebugFS API 把自己的目录/文件节点挂入这棵 dentry 树。用户态访问时，路径查找和权限检查由 VFS 按常规流程完成，找到 DebugFS inode 后再调用其 inode/file operations。
+
+```text
+mount -t debugfs → VFS 找到 debugfs 的 file_system_type
+                 → 建立/复用 DebugFS superblock 和根 dentry
+
+debugfs_create_file() → 创建 dentry + inode
+                      → inode 保存私有数据和驱动 fops
+                      → inode 的 fops 指向 DebugFS proxy
+
+open/read/write       → VFS 路径查找与权限检查
+                      → DebugFS proxy 做生命周期/安全检查
+                      → 转发到驱动提供的 fops
+                      → 驱动回调生成或消费数据
+```
+
+因此 VFS 负责统一的挂载、路径解析、文件描述符和系统调用分发；DebugFS 负责把调试节点接入这些 VFS 抽象并安全转发操作；驱动负责节点的数据语义和实际读写。节点通常是内存中的伪文件，不对应磁盘数据块；一次读取实际执行内核回调，输出可能是实时状态而非预先存放的文件内容。
+
+### 文件操作代理与生命周期保护
+
+安全版 `debugfs_create_file()` 不会直接把调用方的 `file_operations` 装到 inode 上，而是先安装 DebugFS 自己的 proxy fops。打开文件时，proxy 检查节点是否已移除、执行 lockdown 检查、持有模块 fops 引用，再将对应回调转发给真正的 fops。后续 read/write/llseek/poll/ioctl 等操作也由 proxy 包装。
+
+为防止节点被移除时回调仍在访问驱动私有数据，`file.c` 为每个文件的操作维护 active-user 引用计数。一次代理操作先调用 `debugfs_file_get()` 增加活动引用，完成后调用 `debugfs_file_put()` 释放；`debugfs_remove()` 递归删除目录树时等待活动操作排空，再允许调用方释放关联数据。对于可能阻塞的操作，还提供 cancellation 注册机制：移除节点时可以调用已注册的取消回调，避免删除过程无限等待硬件或异步任务。
+
+历史兼容接口 `debugfs_create_file_unsafe()` 不由核心保护 open 之后的回调与移除竞态；使用者需在回调中自行配对 `debugfs_file_get()` / `debugfs_file_put()`。名字中的 `unsafe` 指这个生命周期保护责任，不表示可以忽略通常的内存安全、锁或输入校验要求。现代实现还提供 full/short 两类文件操作接口，分别适配完整 VFS `file_operations` 和更简单的读写回调集合。
+
+### 值属性辅助接口
+
+`file.c` 将整数、布尔值、原子值、数组等便捷接口实现为一组通用 fops 和属性读写函数，再复用文件节点创建逻辑。例如 `debugfs_create_u32()` 根据 mode 选择可读写、只读或只写的回调，并将变量指针作为私有数据；读取时格式化为文本，写入时解析文本并更新变量。它们是对“单个值文件”模式的便捷封装，不是 DebugFS 的强制数据模型。
+
+这些简化 helper 常使用 unsafe 创建路径，因为其回调只访问调用方提供的简单值指针；调用方仍须保证该指针在文件存在期间有效，并处理与其他内核代码并发读写造成的数据竞争。需要复杂状态、对象引用或可阻塞操作时，应使用完整自定义 fops，并正确采用生命周期保护。
+
+### 设计上的主要取舍
+
+- **复用 VFS/simple helpers**：DebugFS 专注于把节点接入 VFS，并将行为交给组件回调，保持核心层小而通用。
+- **默认根目录收紧访问**：默认 `0700`，同时允许管理员用 mount options 调整根目录属主和权限；每个子节点还可设置自身 mode。
+- **移除与回调并发安全**：proxy fops、活动引用、等待排空和可选 cancellation 避免对象已释放后仍执行回调。
+- **开发者负责语义和对象有效期**：核心不会替驱动序列化内部状态，也无法推断 `i_private` 对象的锁和生命周期。
+- **可选能力而非功能依赖**：debugfs 未启用、未初始化或节点创建失败时，设备/内核的正常功能不应因此失败。
+
 ## 生命周期和使用约束
 
 DebugFS 不会自动替创建者回收目录项。模块卸载或设备销毁时必须移除自己建立的节点，否则回调可能引用已释放的数据，造成悬空指针和内核故障。`debugfs_remove()` 会递归移除指定节点下的内容；旧的 `debugfs_remove_recursive()` 已是弃用别名。创建失败、重复初始化和部分创建成功后的清理也应纳入生命周期设计。
