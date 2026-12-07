@@ -21,7 +21,34 @@ Linux Dynamic Debug 让内核可以在运行时启用或禁用已编译进内核
 
 ## 控制入口
 
-主控制文件为 `/proc/dynamic_debug/control`。若启用了并挂载 DebugFS，通常也可通过 `/sys/kernel/debug/dynamic_debug/control` 操作同一组控制点。`cat` 可查看目录及当前 flags；向文件写入命令可改变匹配调用点的状态。读取目录能看到尚未执行过的静态调用点，因此它不同于从历史日志反推。
+### `dynamic_debug/control` 文件
+
+主控制文件为 `/proc/dynamic_debug/control`。若启用了并挂载 DebugFS，也可通过 `/sys/kernel/debug/dynamic_debug/control` 访问同一组调用点。两者都是内核提供语义的虚拟文件，不是保存文本内容的普通文件：写入内容会被当作控制命令解析，读取时则由内核根据当前注册的调用点目录和 flags 动态生成状态视图。因此写入命令不会原样存下来供读取；读取结果也不是历史日志，而是包含尚未执行过的静态调用点在内的当前目录。
+
+例如，内核内部按模块组织调用点表：
+
+```text
+ddebug_tables
+├── 表：内建代码 → [run_init]
+├── 表：e1000e    → [e1000e_open]
+└── 表：ext4      → [ext4_fill_super]
+```
+
+运行 `cat /proc/dynamic_debug/control` 时，内核遍历这些表及其描述符，逐行格式化输出，例如：
+
+```text
+init/main.c:100 [main]run_init =_ "starting init"
+drivers/net/e1000e/netdev.c:200 [e1000e]e1000e_open =_ "opening adapter"
+fs/ext4/super.c:300 [ext4]ext4_fill_super =_ "mount options: %s"
+```
+
+向文件写入命令则会扫描并更新匹配站点；例如：
+
+```sh
+echo 'module e1000e +p' > /proc/dynamic_debug/control
+```
+
+内核把它解析为“对 `e1000e` 模块的调用点添加 `p` flag”，启用该模块的 Dynamic Debug 打印。之后再次读取 control 文件，会看到对应站点的 flags 变为 `=p`，而不是读回刚才写入的命令。按模块分表也使查询可以先跳过模块名不匹配的表；实际执行某条 `pr_debug()` 时只检查该站点自己的开关，不会遍历整个目录。
 
 ### 语法形式
 
@@ -181,6 +208,66 @@ echo 'module nfsd -p' > /proc/dynamic_debug/control
 启用后参数求值、格式化、设备前缀生成以及 printk 缓冲区写入都会发生。大量日志会占用 CPU 和有限的内核日志缓冲区，并可能影响被观测系统的时序；Dynamic Debug 负责选择调用点，不负责保证日志可见或长期保存。消息还受 printk 日志级别、console 和用户态读取策略影响。性能敏感或时序敏感的问题，通常需要评估 ftrace/tracefs 等追踪工具，而不是无差别启用大量打印点。
 
 概括起来，主要工程难点是同时满足：目录完整且生命周期正确、关闭路径足够轻、参数不提前求值、运行时更新安全，并让启用后的日志量保持可控。Linux 通过静态元数据、宏门控和 static key/jump label 将这些职责分层；不同配置下的实际开销仍应以目标架构的生成代码和测量结果为准。
+
+## 实现方式
+
+Linux Dynamic Debug 的实现可以看成一条从“宏展开时登记站点”到“运行时按查询修改站点状态”，再到“启用后进入 printk”的流水线。主要代码位于 `include/linux/dynamic_debug.h`、`include/linux/printk.h` 和 `lib/dynamic_debug.c`；可加载模块的目录提取和通知接入在 `kernel/module/main.c`、`include/linux/module.h`。
+
+### 总体思路：把工作放在合适的阶段
+
+Linux 没有用单一机制解决所有难点，而是把成本分摊到构建、控制和打印三个阶段：构建期为调用点生成可枚举的静态描述符；控制路径解析查询、扫描目录并更新站点状态；运行时热路径只做轻量开关判断，命中后才执行参数求值和 printk。主要难点与对应处理如下：
+
+| 技术难点 | Linux 的处理方式 | 代价或边界 |
+|---|---|---|
+| 关闭站点时尽量少付开销 | 每站点分支由 static key/jump label 控制；支持时关闭点可落为 NOP，未支持时退回 flags 条件分支。 | 描述符和静态 key 增加镜像/模块体积；启停需要改写分支，操作成本较高。 |
+| 站点需可查询且能覆盖未执行代码 | 宏生成 `_ddebug` 元数据并放入 `__dyndbg` ELF section；启动时建立按模块组织的目录。 | 保存元数据占空间，链接布局与模块 section 生命周期必须正确。 |
+| 禁用时不求值打印参数 | 宏将完整打印调用（含参数表达式）置于站点分支内部。 | 需要由宏展开保证门控发生在参数求值之前。 |
+| 查询更新与模块卸载并发 | 全局 `ddebug_lock` 协调目录遍历、状态变更和模块表增删；jump label 子系统负责静态分支更新。 | 控制操作可能扫描大量站点；同步只约束控制/目录操作，不意味着跨多个站点的更新是整体原子切换。 |
+| 提供多种控制时机和接口 | 运行时 control 文件、内核启动参数、模块参数共用查询执行器；procfs 与 debugfs 入口共用同一站点表。 | 只能控制构建时保留且已注册的站点；消息输出仍受 printk 路径和日志策略影响。 |
+
+这套设计把频繁发生的关闭态检查做轻，把少量发生的配置操作做重；它没有消除启用大量日志后的格式化、日志缓冲区写入和时序扰动成本。下面按实现链路展开各环节。
+
+### 1. 配置决定调试宏如何展开
+
+`include/linux/printk.h` 根据配置定义 `pr_debug()`：
+
+- `CONFIG_DYNAMIC_DEBUG=y` 时，所有受支持的 `pr_debug()` / `dev_dbg()` 等调用点进入 Dynamic Debug 路径。
+- 仅启用 `CONFIG_DYNAMIC_DEBUG_CORE` 时，只有以 `DYNAMIC_DEBUG_MODULE` 编译的模块使用该路径。
+- 不启用 Dynamic Debug 时，`pr_debug()` 按 `DEBUG` 等编译配置成为普通 `KERN_DEBUG` printk，或成为不输出的 `no_printk()`。
+
+因此运行时控制只能作用于构建时保留的调用点；编译期已经裁掉的调试打印无法在运行时恢复。
+
+### 2. 宏为每个站点生成描述符和分支
+
+Dynamic Debug 宏在每个调用点定义静态 `_ddebug` 描述符，记录 `modname`、`function`、`filename`、`format`、`lineno`、`class_id` 和 `flags`，并放入 ELF 专用 section `__dyndbg`。若使用 class 调试宏，类别映射另放入 `__dyndbg_classes`。内建内核的 linker script 暴露这些 section 的起止符号；模块装载器则从模块 ELF section 提取描述符范围和类别映射。
+
+宏展开同时将真正的打印调用包在 `DYNAMIC_DEBUG_BRANCH()` 检查之内。只有分支启用才调用 `__dynamic_pr_debug()` 等处理函数，因此格式参数在禁用时不求值。若配置了 `CONFIG_JUMP_LABEL`，该检查使用描述符内嵌的 static key；否则退化为读取 flags 的条件分支。启用 `DEBUG` 构建时，描述符初始 `p` flag 和 static key 初态也相应设为开启。
+
+### 3. 启动时建立按模块组织的站点表
+
+`lib/dynamic_debug.c` 的早期初始化从 linker 给出的 `__start___dyndbg` 到 `__stop___dyndbg` 遍历内建描述符，按 `modname` 分组，建立 `ddebug_table` 并挂入全局表。每张表保存模块名、该模块的描述符数组和 class map 列表；查询时先选模块表，再扫描其中的站点。
+
+可加载模块走相似流程：`kernel/module/main.c` 从加载后的 `__dyndbg` / `__dyndbg_classes` section 填充 `struct module` 的 `dyndbg_info`；模块状态到 `MODULE_STATE_COMING` 时由 Dynamic Debug 的 module notifier 注册该表，卸载进入 `MODULE_STATE_GOING` 时将表移除。这样目录不会继续引用已卸载模块的描述符和字符串。`ddebug_lock` 保护表的增删、遍历和站点状态修改。
+
+### 4. 解析查询并更新匹配站点
+
+写 control 文件或处理启动/模块参数时，输入进入共同的查询处理路径。实现将分号或换行分隔的多条命令逐条拆开，再把关键词和值解析成 `ddebug_query`，最后解析 `+`、`-`、`=` 与 flags，形成目标 flag 集合及 mask。每条查询按模块、class、文件、函数、格式子串和行号范围依次筛选；同时存在的条件必须全部匹配。对格式的 `^` 前缀采用开头匹配，其余情况是格式模板子串匹配。
+
+找到站点后，代码计算新 flags。若 `p` 位发生变化且启用了 jump label，就对该站点的 static key 调用 `static_branch_enable()` 或 `static_branch_disable()`；随后更新描述符 flags。其他前缀 flag（模块名、函数名、文件名、行号、线程号、stack dump）保存在描述符中，打印路径据此选择性构造前缀或调用 `dump_stack()`。零匹配、解析错误和可选 verbose 诊断由控制路径报告；它们不进入每次日志调用的快路径。
+
+### 5. control 文件共享目录和查询后端
+
+控制文件的读取由 `seq_file` 实现：迭代全局 `ddebug_table` 和其中的描述符，逐行输出源文件/行号、模块、函数、flags、格式串及可用的 class 名。读取期间持有 `ddebug_lock`，使表遍历与模块表增删、flags 更新协调。
+
+写入由 `ddebug_proc_write()` 接收单次 write 的命令文本（当前实现上限为 4095 字节），复制并补 NUL 终止符，再交给通用查询执行器。`/proc/dynamic_debug/control` 和 debugfs 下的 control 文件分别使用 procfs/debugfs 的 file operations 包装，但共用同一个 seq 读取逻辑、写处理函数和全局站点表；两条路径不是两套状态。
+
+### 6. 启动参数与模块参数复用查询执行器
+
+内建站点表建立后，初始化代码再次解析内核命令行中的 `dyndbg=` 与 `module.dyndbg=` 参数，并把查询交给同一执行器，使早期参数能够匹配目录中的调用点。模块加载参数（例如 `foo.dyndbg=...`）也经模块参数回调剥离模块名前缀后执行查询；没有显式查询值的模块 `dyndbg` 参数按 `+p` 处理。这样启动期、模块加载期和运行时 control 文件共享选择器及 flags 语义。
+
+### 7. 命中站点后进入 printk 输出
+
+`__dynamic_pr_debug()` 将调用点格式串和可变参数封装为 `va_format`，按描述符 flags 生成可选前缀，然后以 `KERN_DEBUG` 调用 `printk()`。`__dynamic_dev_dbg()`、网络设备和 InfiniBand 变体则根据设备上下文走相应的 device printk emit 路径。Dynamic Debug 在这里完成“此处是否打印”和额外前缀选择；日志缓冲区、console 和用户态读取仍由 printk 系统负责。
 
 ## `pr_*` 调用点统计
 
