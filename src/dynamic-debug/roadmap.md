@@ -46,9 +46,9 @@ PR #3 中已经实现并在目标环境验证的项目如下。复选仅表示 P
 
 | 架构 | 内核编译与链接 | QEMU 启动 | `dynamic_debug.c` |
 |---|---|---|---|
-| x86_64 | 通过 | 通过 | 通过；输出 `dynamic debug control test passed`，退出状态为 0 |
-| aarch64 | 通过 | 启动冒烟测试通过；另一次 QEMU 运行执行原生 AArch64 测试程序 | 通过；输出 `dynamic debug control test passed`，退出状态为 0 |
-| riscv64 | 通过，产物确认为 RISC-V ELF | 使用原生 initramfs 启动通过 | 通过；使用原生 RISC-V 测试程序，输出 `dynamic debug control test passed`，退出状态为 0 |
+| x86_64 | 通过 | 通过 | 通过；regression 测试汇总无失败，进程退出状态为 0 |
+| aarch64 | 通过 | 启动冒烟测试通过；另一次 QEMU 运行执行原生 AArch64 测试程序 | 通过；regression 测试汇总无失败，进程退出状态为 0 |
+| riscv64 | 通过，产物确认为 RISC-V ELF | 使用原生 initramfs 启动通过 | 通过；使用原生 RISC-V 测试程序，regression 测试汇总无失败，进程退出状态为 0 |
 | loongarch64 | 通过 | 未完成可用用户态环境下的启动验收 | 未运行 |
 
 loongarch64 的仓库 CI 工作流目前只运行 lint 和内核编译；项目 Makefile 为该架构生成空的 initramfs 占位文件。因此没有声称 loongarch64 已完整启动或通过 C 用户态测试。此前使用不匹配架构镜像得到的 riscv64 `ENOEXEC` 结果已被原生镜像启动与 C 测试通过的结果取代。
@@ -145,7 +145,7 @@ flowchart TD
 - [x] 限制单次命令为 256 字节，检查 UTF-8、命令语法、偏移和写入时的 `SYS_ADMIN` 能力。
 - [x] 使用 `VmPrinter::new_skip` 支持偏移读取，列出 Debug 站点及其覆盖状态。
 - [x] 添加 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`，验证读取站点、开启/关闭/恢复默认、无效/超长命令、偏移读取及非特权写入。
-- [x] 在 x86_64、aarch64、riscv64 的 QEMU 中使用对应架构的 C 程序运行回归用例，三者均输出 `dynamic debug control test passed` 并以状态 0 退出。
+- [x] 在 x86_64、aarch64、riscv64 的 QEMU 中使用对应架构的 C 程序运行回归用例，测试汇总无失败并以状态 0 退出。
 - [ ] 验证 EOF 行为、并发读写和写入竞争。
 - [ ] 验证关闭站点时参数副作用确实不执行，并演示在全局阈值低于 Debug 时只输出选中的站点。
 - [ ] 在 loongarch64 提供可运行用户态测试的镜像方案后，补上该架构的启动及 C 测试。
@@ -202,7 +202,9 @@ flowchart TD
 <details>
 <summary>各架构端到端验证命令</summary>
 
-以下命令在已运行的 `kernel-dev` 容器内执行。测试入口脚本 `/test/run_dynamic_debug.sh` 调用 C 回归程序 `/test/dynamic_debug`，并打印退出状态。各架构的 C 程序必须使用对应架构的用户态工具链编译；测试 initramfs 中还要包含该架构的用户态运行库。测试成功时，来宾输出 `dynamic debug control test passed` 和 `DYNAMIC_DEBUG_C_TEST_STATUS=0`。
+以下命令在已运行的 `kernel-dev` 容器内执行。定向验证时，`/init` 仍是 init 进程，会先挂载 `/proc` 等文件系统，再通过 `script -c` 执行传入命令。由于此启动路径会把直接传入的 ELF 当作 shell 脚本解释，需要用一个 shell 包装脚本启动测试二进制。C 程序内部由 regression 框架自动执行各个 `FN_TEST`，打印每个测试的汇总，并在存在失败时以非零状态退出。各架构的 C 程序必须使用对应架构的用户态工具链编译；测试 initramfs 中还要包含该架构的用户态运行库。
+
+常规全量 regression 流程使用 `make run_kernel AUTO_TEST=regression`，它通过 `/test/run_regression_test.sh` 调用各目录的 `run_test.sh`。下面的定向命令只运行 Dynamic Debug C 测试，不代表全量 regression 流程。
 
 **内核构建与启动冒烟测试：**
 
@@ -220,44 +222,31 @@ make run_kernel TARGET_ARCH=riscv64 AUTO_TEST=boot
 
 **运行 Dynamic Debug C 回归用例：**
 
-`/test/dynamic_debug` 和 `/test/run_dynamic_debug.sh` 都不是内核或 initramfs 构建过程自动生成的文件，而是这次验证时手动加入临时 initramfs 的。C 程序来自 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`：x86_64 可用项目 regression 构建产物或静态编译；aarch64、riscv64 必须使用对应架构的交叉编译器。基础 initramfs 必须与内核架构一致，并包含该程序所需的用户态运行库。
+先用 `make initramfs TARGET_ARCH=<架构> ENABLE_REGRESSION_TEST=true` 构建带 regression 程序的 initramfs。Dynamic Debug 测试二进制会安装在 `/test/fs/procfs/dynamic_debug`。C 程序来自 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`；生成的 initramfs 必须与内核架构一致，并包含对应架构的用户态运行库。
 
-入口脚本 `/test/run_dynamic_debug.sh` 的完整内容是：
-
-```sh
-#!/bin/sh
-/test/dynamic_debug
-status=$?
-echo "DYNAMIC_DEBUG_C_TEST_STATUS=$status"
-exit "$status"
-```
-
-下面展示如何创建入口脚本并把已编译的目标程序放入临时 initramfs。将 `BASE_INITRAMFS` 和 `DYNAMIC_DEBUG_BIN` 替换成对应架构实际使用的基础镜像和 C 程序路径；打包前应确认基础镜像里的 `/test` 目录和 shell 可用。
+下面以 x86_64 为例，基于构建生成的 initramfs 添加启动包装脚本。测试二进制已经在镜像中，无需再手动复制。验证 aarch64 或 riscv64 时，将 `TARGET_ARCH` 改为对应架构，并使用该架构的内核和镜像。
 
 ```sh
-BASE_INITRAMFS=/path/to/architecture/initramfs.cpio.gz
-DYNAMIC_DEBUG_BIN=/path/to/architecture/dynamic_debug
+cd /asterinas
+make initramfs TARGET_ARCH=x86_64 ENABLE_REGRESSION_TEST=true
+
+BASE_INITRAMFS=/asterinas/test/initramfs/build/initramfs.cpio.gz
 IMAGE_ROOT=$(mktemp -d)
 
 gzip -dc "$BASE_INITRAMFS" | (cd "$IMAGE_ROOT" && cpio -id --quiet)
-mkdir -p "$IMAGE_ROOT/test"
-cp "$DYNAMIC_DEBUG_BIN" "$IMAGE_ROOT/test/dynamic_debug"
 cat > "$IMAGE_ROOT/test/run_dynamic_debug.sh" <<'SCRIPT'
 #!/bin/sh
-/test/dynamic_debug
-status=$?
-echo "DYNAMIC_DEBUG_C_TEST_STATUS=$status"
-exit "$status"
+exec /test/fs/procfs/dynamic_debug
 SCRIPT
 chmod +x "$IMAGE_ROOT/test/run_dynamic_debug.sh"
 (cd "$IMAGE_ROOT" && find . -print0 | cpio --null -o -H newc --quiet) \
-  | gzip -1 > /tmp/dynamic-debug-architecture.cpio.gz
+  | gzip -1 > /tmp/dynamic-debug-initramfs.cpio.gz
 ```
 
 打包完成后，将下面相应 QEMU 命令里的 initramfs 路径设为生成的镜像。随后运行相应命令：
 
 ```sh
-# x86_64：/tmp/dynamic-debug-initramfs.cpio.gz 是加入测试程序和入口脚本的 initramfs。
+# x86_64：/tmp/dynamic-debug-initramfs.cpio.gz 是加入启动包装脚本的 initramfs。
 cd /asterinas/kernel
 cargo osdk run \
   --kcmd-args="loglevel=error" \
