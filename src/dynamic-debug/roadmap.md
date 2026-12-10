@@ -2,7 +2,7 @@
 
 - 状态：原型实现中（2026-12-08）
 - Asterinas 基线：`6b1ee8397`；实现提交：`00a7f049c`
-- 设计说明：[RFC][rfc]
+- 设计说明：[设计提案][design-proposal]
 - 实现参考：[Linux Dynamic Debug][linux-dynamic-debug]、[DebugFS][debugfs]
 - 跟踪事项：[#2]
 - 初始实现：[#3]，目标分支为 `main`，当前仍未合并
@@ -306,11 +306,11 @@ OSDK_TARGET_ARCH=riscv64 cargo osdk run \
 - [#4122：启动期与运行时代码补丁提案][#4122]
 - [Asterinas 跟踪事项 #2][#2]
 - [初始实现 PR #3][#3]
-- 同目录 [RFC][rfc]：现状、设计边界和开放问题
+- 同目录 [设计提案][design-proposal]：现状、设计边界和开放问题
 - 同目录 [Linux Dynamic Debug 参考][linux-dynamic-debug] 与 [DebugFS 参考][debugfs]
 
 
-[rfc]: rfc.md
+[design-proposal]: design-proposal.md
 [linux-dynamic-debug]: appendix/linux-dynamic-debug.md
 [debugfs]: appendix/debugfs.md
 [#2941]: https://github.com/asterinas/asterinas/issues/2941
