@@ -348,4 +348,6 @@ Dynamic Debug 宏在每个调用点定义静态 `_ddebug` 描述符，记录 `mo
 - Linux `Documentation/admin-guide/dynamic-debug-howto.rst`
 - Linux `include/linux/dynamic_debug.h`、`lib/dynamic_debug.c`
 - Linux `include/linux/printk.h`
-- 相关设计背景：[RFC](../rfc.md)
+- 相关设计背景：[设计提案][design-proposal]
+
+[design-proposal]: ../design-proposal.md
