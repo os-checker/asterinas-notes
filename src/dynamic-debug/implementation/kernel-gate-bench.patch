@@ -1,0 +1,93 @@
+--- a/ostd/src/log/mod.rs
++++ b/ostd/src/log/mod.rs
+@@ -148,5 +148,8 @@
+ #[cfg(target_arch = "x86_64")]
+ #[doc(hidden)]
+ pub const fn __native_debug_site(module: &str) -> bool {
+-    matches!(module.as_bytes(), b"aster_core::syscall::chdir")
++    matches!(
++        module.as_bytes(),
++        b"aster_core::syscall::chdir" | b"aster_core::syscall::chdir::gate_bench::branch"
++    )
+ }
+--- a/kernel/core/src/syscall/chdir.rs
++++ b/kernel/core/src/syscall/chdir.rs
+@@ -1,5 +1,8 @@
+ // SPDX-License-Identifier: MPL-2.0
+ 
++#[cfg(target_arch = "x86_64")]
++mod gate_bench;
++
+ use super::SyscallReturn;
+ use crate::{
+     fs::{
+@@ -27,6 +30,12 @@
+ }
+ 
+ pub(super) fn sys_fchdir(raw_fd: RawFileDesc, ctx: &Context) -> Result<SyscallReturn> {
++    #[cfg(target_arch = "x86_64")]
++    if raw_fd == -4022 {
++        gate_bench::run();
++        return Ok(SyscallReturn::Return(0));
++    }
++
+     debug!("raw_fd = {}", raw_fd);
+ 
+     let path = {
+--- /dev/null
++++ b/kernel/core/src/syscall/chdir/gate_bench.rs
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: MPL-2.0
++
++use core::hint::black_box;
++
++const ITERATIONS: usize = 2_000_000;
++
++macro_rules! gate_loop {
++    ($($id:literal),+ $(,)?) => {
++        #[inline(never)]
++        pub(super) fn run(iterations: usize) {
++            for _ in 0..iterations {
++                $(ostd::debug!("gate benchmark site {}: {}", $id, black_box($id));)+
++            }
++        }
++    };
++}
++
++macro_rules! sites {
++    () => {
++        gate_loop!(
++            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
++            24, 25, 26, 27, 28, 29, 30, 31,
++        );
++    };
++}
++
++mod atomic {
++    use super::black_box;
++    sites!();
++}
++
++mod branch {
++    use super::black_box;
++    sites!();
++}
++
++pub(super) fn run() {
++    for sample in 1..=21 {
++        let measure = |backend, run: fn(usize)| {
++            run(black_box(ITERATIONS / 10));
++            let start = ostd::arch::read_tsc();
++            run(black_box(ITERATIONS));
++            let ticks = ostd::arch::read_tsc() - start;
++            ostd::info!("KERNEL_GATE,{sample},{backend},{ticks}");
++        };
++        if sample % 2 == 1 {
++            measure("atomic", atomic::run);
++            measure("branch", branch::run);
++        } else {
++            measure("branch", branch::run);
++            measure("atomic", atomic::run);
++        }
++    }
++}

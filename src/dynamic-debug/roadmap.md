@@ -1,8 +1,9 @@
 # Dynamic Debug 实施路线图
 
 - 状态：原型实现中（2026-12-08）
-- Asterinas 基线：`6b1ee8397`；实现提交：`00a7f049c`
-- 设计说明：[RFC][rfc]
+- 历史验证基线：`6b1ee8397`；初始实现提交：`00a7f049c`
+- 当前实现：本地 `dynamic-debug`，基于 `3e4de2230` 的站点标志位版本
+- 设计说明：[设计提案][design-proposal]
 - 实现参考：[Linux Dynamic Debug][linux-dynamic-debug]、[DebugFS][debugfs]
 - 跟踪事项：[#2]
 - 初始实现：[#3]，目标分支为 `main`，当前仍未合并
@@ -19,26 +20,48 @@ Linux 实现中的文件、行、函数、模块、格式串和 flags 可作为�
 
 ## 当前原子后端原型
 
-PR #3 引入了原子后端的基本实现：
+PR #3 引入了原子后端。当前版本每站点保存一个 `AtomicU8` 标志集合。热路径只用 `p` 决定是否打印，以便后续替换为静态分支。
 
-- 每次 `ostd::log!` 展开产生一个 `LogSite`，放入链接器保留的 `.log_sites` 段。站点记录 Rust module path、源码路径、行号、级别和原子覆盖状态；不保存消息或格式化参数。目录序号作为本次启动期间的站点 ID。
-- 宏在构造 `format_args!` 之前查询站点状态。当前所有级别的 `log!` 展开都会登记站点，控制文件只展示 Debug 站点。
-- `=_` 恢复继承全局级别；`+p` 强制开启 Debug 站点；`-p` 强制关闭 Debug 站点。全局级别为 `Off` 时，强制开启也不会输出；编译期级别上限仍是硬限制。
-- `log_enabled!` 和第三方 `log` bridge 仍使用全局级别语义。多站点写入逐个更新独立原子变量，读取者可能观察到更新过程中的部分新状态。
-- `/proc/dynamic_debug/control` 以偏移方式列出 `id file:line module state`。每次写入必须从偏移 0 开始，最多 256 字节，只接受一条 UTF-8 命令：`module <路径> <动作>`、`file <路径或文件名> <动作>` 或 `line <十进制行号> <动作>`。module 和 file 支持末尾 `*` 前缀匹配。无匹配返回 `ENOENT`，语法错误返回 `EINVAL`。
+- 每次 `ostd::debug!` 展开产生一个 `LogSite`，放入链接器保留的 `.log_sites` 段。站点记录 Rust module path、源码路径、行号和原子标志集合；不保存消息或格式化参数。目录序号作为本次启动期间的站点 ID。
+- 宏在构造 `format_args!` 之前查询站点状态。通用 `log!`（包括直接传入 `Level::Debug`）按编译期上限和全局级别过滤。控制文件直接展示 `debug!` 登记的站点。
+- `+`、`-`、`=` 分别添加、清除和整体替换标志。支持 `ptmfsld`，其中只有 `p` 影响输出，其余位可读写。目录显示完整集合（如 `=pm`），`=_` 表示空集合。模块、文件和行号只决定命令更新哪些站点。
+- 启动时由全局级别初始化所有 Debug 站点。此后每次调用 `set_max_level()` 都重设所有 Debug 站点的 `p` 位并保留其他标志，包含重复设置同一级别。全局 `Off` 或编译期禁用 Debug 时，控制文件拒绝设置 `p` 的命令（`EINVAL`）。
+- `log_enabled!` 和第三方 `log` bridge 仍使用全局级别语义。OSTD 串行化全局级别更新和控制文件写入。多站点写入仍逐个更新独立原子变量，日志读取者可能看到部分新状态。
+- `/proc/dynamic_debug/control` 支持偏移读取，列出 `id file:line module =flags`。一次写入最多 4095 字节，超限返回 `E2BIG`；空写入返回 0。按换行或分号切分，命令各自包含一个 `module`、`file` 或 `line` 选择器。module 和 file 支持末尾 `*` 前缀匹配。
+- 批量命令按输入顺序执行，忽略空命令和注释。无匹配是成功且无改动。遇到错误继续执行后续命令，最后返回最后一个错误，已经成功的更新继续生效。全批成功则返回写入字节数。
 - 控制文件对所有用户可读，inode 设为 root 可写；写入时还要求初始 user namespace 中的 `SYS_ADMIN` 能力。
 
-当前实现仍是 **部分 MVP**：策略和命令解析尚在 procfs 文件实现内；不支持 selector AND 组合和行号范围；并发写入没有串行化事务；尚未验证禁用日志参数的副作用、实际选择性输出和完整 EOF 行为。链接段的身份、对齐、LTO、泛型展开及目录大小也需要专项审计。
+当前实现仍是 **部分 MVP**：策略和命令解析尚在 procfs 文件实现内；不支持 selector AND 组合和行号范围；多站点更新对日志读者没有整批原子可见性；尚未验证禁用日志参数的副作用、实际选择性输出和完整 EOF 行为。链接段的身份、对齐、LTO、泛型展开及目录大小也需要专项审计。
 
-## 已完成的实现与验证
+## 批量写入版本的验证
 
-PR #3 中已经实现并在目标环境验证的项目如下。复选仅表示 PR 当前包含并验证了该项，PR 尚未合并。
+在 `kernel-dev` 中用 x86_64 QEMU/KVM 定向运行 `dynamic_debug.rs` 的八项内核单元测试，全部通过。测试覆盖命令解析、非法输入、站点筛选、批量顺序、`=p` 替换、部分失败、空批次与注释，以及写入长度边界。
+
+x86_64、aarch64 和 riscv64 分别使用本架构重新编译的 C 测试和对应 initramfs 启动。三个架构的 Dynamic Debug 定向回归各通过 23 项断言，guest 测试程序均退出 0。另一个临时 C 探针通过实际 procfs 写入验证了换行和分号分隔、同一文件描述符反复写入，以及某条命令返回错误时仍保留前后的成功更新。三个架构的探针均退出 0。下节记录上一版站点标志位实现的历史验证。
+
+## 站点标志位版本的验证
+
+在 `kernel-dev` 容器内执行 `make check`，并重新编译 x86_64、aarch64 和 riscv64 的 `dynamic_debug.c`。将各架构的新测试程序放入已有的同架构 initramfs，经启动包装脚本只运行这组回归。
+
+| 检查 | 结果 |
+|---|---|
+| `make check` | 通过。先按容器的 `clang-format` 修正 C 测试文件的格式，再重新执行。 |
+| x86_64 QEMU/KVM | 通过，guest 测试程序退出状态为 0。镜像没有系统动态加载器，测试程序使用静态链接。 |
+| aarch64 QEMU | 通过，guest 测试程序退出状态为 0。 |
+| riscv64 QEMU | 通过，guest 测试程序退出状态为 0。 |
+| loongarch64 | 内核编译及链接通过，产物确认为 LoongArch ELF。使用最小 initramfs 完成构建，未运行用户态回归。 |
+
+三个架构的定向回归各通过 23 项断言，覆盖目录和偏移读取、标志添加与删除、`=p`、`=_`、未知标志、超长命令和权限。首次运行时，测试程序读取标志列的宽度为 7，无法完整读回前导 `=` 加七个标志字符。将宽度改为 8 并为字符串结尾留出空间后，全标志组合通过。未执行完整用户态回归。
+
+## 初版实现的历史验证
+
+下列结果针对 PR #3 的初版。初版的控制用例覆盖三态接口，不能作为当前站点标志位版本的启动和回归结果。
 
 | 阶段 | 已实现并验证 | 尚未完成的阶段要求 |
 |---|---|---|
 | D0 设计约定 | 定义当前单一 selector 命令及 `+p`、`-p`、`=_` 动作；明确 `log_enabled!` 和第三方 bridge 仍为全局语义 | 维护者尚未确认站点身份、全局 `Off`、权限策略、层间职责和原子后端先行方案 |
 | D1 站点目录 | OSTD 登记源码元数据及原子状态；C 用例能读取目录中未执行过的站点；目录不保存格式化参数 | 尚未审计最终 ELF 的对齐、身份、泛型、LTO 和多 crate 行为；未测量目录体积 |
-| D2 原子 gate | `log!` 路径在构造格式化参数前检查站点状态 | 尚无专门测试证明禁用时参数副作用不执行；early boot、IRQ、panic 路径尚未专项审计 |
+| D2 原子 gate | `debug!` 路径在构造格式化参数前通过站点 gate | 尚无专门测试证明禁用时参数副作用不执行；early boot、IRQ、panic 路径尚未专项审计 |
 | D3 策略和 selector | 支持 module、file、line 单一条件，以及继承、强制启用、强制禁用 | 策略尚未从 procfs 拆出；无 AND 组合、行号范围、写入串行化和事务计划 |
 | D4 控制入口 | procfs 控制文件、有界命令、偏移读取、写入时 `SYS_ADMIN` 检查；C 测试覆盖站点读取、状态切换、非法和超长命令、偏移读取及非特权写入 | 尚未覆盖 EOF、并发访问、真实 Debug 输出筛选和禁用参数副作用 |
 
@@ -46,9 +69,9 @@ PR #3 中已经实现并在目标环境验证的项目如下。复选仅表示 P
 
 | 架构 | 内核编译与链接 | QEMU 启动 | `dynamic_debug.c` |
 |---|---|---|---|
-| x86_64 | 通过 | 通过 | 通过；输出 `dynamic debug control test passed`，退出状态为 0 |
-| aarch64 | 通过 | 启动冒烟测试通过；另一次 QEMU 运行执行原生 AArch64 测试程序 | 通过；输出 `dynamic debug control test passed`，退出状态为 0 |
-| riscv64 | 通过，产物确认为 RISC-V ELF | 使用原生 initramfs 启动通过 | 通过；使用原生 RISC-V 测试程序，输出 `dynamic debug control test passed`，退出状态为 0 |
+| x86_64 | 通过 | 通过 | 通过；regression 测试汇总无失败，进程退出状态为 0 |
+| aarch64 | 通过 | 启动冒烟测试通过；另一次 QEMU 运行执行原生 AArch64 测试程序 | 通过；regression 测试汇总无失败，进程退出状态为 0 |
+| riscv64 | 通过，产物确认为 RISC-V ELF | 使用原生 initramfs 启动通过 | 通过；使用原生 RISC-V 测试程序，regression 测试汇总无失败，进程退出状态为 0 |
 | loongarch64 | 通过 | 未完成可用用户态环境下的启动验收 | 未运行 |
 
 loongarch64 的仓库 CI 工作流目前只运行 lint 和内核编译；项目 Makefile 为该架构生成空的 initramfs 占位文件。因此没有声称 loongarch64 已完整启动或通过 C 用户态测试。此前使用不匹配架构镜像得到的 riscv64 `ENOEXEC` 结果已被原生镜像启动与 C 测试通过的结果取代。
@@ -99,17 +122,17 @@ flowchart TD
 ### D0：冻结设计约定
 
 - [ ] 与维护者讨论 [#2941] 提出的 OSTD/kernel 职责边界及 Linux selector 到 Rust 路径的映射。
-- [x] 原型定义单条件 `module`、`file`、`line` 命令以及 `+p`、`-p`、`=_` 三种动作。
-- [ ] 确认全局 `Off` 是否作为硬总开关、默认行为、启动初期行为、站点 ID 稳定范围和写入权限。
+- [x] 原型定义单条件 `module`、`file`、`line` 命令以及标志的 `+`、`-`、`=` 三种操作。
+- [ ] 由维护者确认全局 `Off` 的拒绝语义、启动初期行为、站点 ID 稳定范围和写入权限。
 - [x] 保留 `log_enabled!` 的全局级别查询语义，并明确第三方 `log` bridge 首期不做站点过滤。
-- [ ] 审计 `set_max_level` 调用者和日志初始化顺序，确定全局级别变更与站点覆盖的协调方式。
+- [ ] 审计 `set_max_level` 调用者和日志初始化顺序，验证全局级别重设与启动初始化的顺序。
 - [ ] 确认 [#4122] 的依赖边界、NMI/#MC 和 W^X 安全策略，以及原子后端先行的维护者意见。
 
 **交付：** 维护者评审通过的设计、ABI、PR 拆分和可量化的性能目标。
 
 ### D1：OSTD 静态日志站点目录
 
-- [x] 在 `ostd/src/log/` 增加 `LogSite` 描述和可迭代的链接器站点段；站点包含模块路径、文件、行号、级别和原子状态。
+- [x] 在 `ostd/src/log/` 增加 `LogSite` 描述和可迭代的链接器站点段；站点包含模块路径、文件、行号和原子状态。
 - [x] 站点注册不依赖日志调用实际执行；C 回归用例能读取未执行站点。
 - [x] 目录不保存 `Record`、格式化结果、参数或裸地址。
 - [ ] 验证所有目标架构链接脚本中的段位置、对齐、边界和 `KEEP` 行为。
@@ -120,9 +143,9 @@ flowchart TD
 
 ### D2：原子参考后端和宏 gate
 
-- [x] 在 `log!` 站点状态检查通过前不构造 `format_args!`；级别宏继续委托给统一日志宏路径。
+- [x] `debug!` 通过站点 gate 后构造 `format_args!`，其他级别宏继续委托给通用 `log!`。
 - [ ] 用参数副作用测试证明关闭的调用点不会求值日志参数，并覆盖隐式 format capture、prefix、宏卫生和泛型调用。
-- [ ] 验证全局级别、编译期级别上限、站点覆盖和 `Off` 的组合语义。
+- [ ] 验证全局级别、编译期级别上限、站点开关与 `Off` 的组合语义。
 - [ ] 审计 early console、panic、OOM、IRQ 等上下文；关闭路径不得加锁或分配。
 - [ ] 验证第三方 `log` bridge 兼容性，并确认 `log_enabled!` 不会被误改成站点查询。
 
@@ -130,22 +153,23 @@ flowchart TD
 
 ### D3：内核策略和 selector
 
-- [x] 原型支持 `module`、`file` 或 `line` 单条件匹配，以及 `Inherit`、`ForceOn`、`ForceOff` 等价状态。
+- [x] 原型支持 `module`、`file` 或 `line` 单条件匹配，并直接更新匹配站点的标志集合。
 - [ ] 将策略、parser 和更新计划从 procfs 文件实现中移到 logger policy 模块，不依赖 VFS。
 - [ ] 支持文件、行号/范围、Rust module path；多个 selector 以 AND 组合，并明确 glob 与路径匹配规则。
-- [ ] 将解析、匹配、完整性验证与状态提交分离；非法命令不得造成部分更改，并对零匹配提供明确错误。
-- [ ] 通过配置锁串行化写入，并协调全局 `set_max_level` 更新；定义原子后端多站点更新期间允许观察到的状态。
-- [ ] 为策略 API 增加针对选择范围、状态继承、重复更新和失败输入的内核测试。
+- [x] 将解析、匹配与提交分离。单条非法命令不修改站点，零匹配是成功的空操作。批量命令可部分成功，并返回最后一个错误。
+- [x] 在同一把 OSTD 配置锁下串行化站点写入和全局 `set_max_level`。多站点更新期间，日志读者可看到新旧状态混合。
+- [x] 在 `dynamic_debug.rs` 中覆盖选择范围、零匹配、批量顺序、失败后继续以及返回最后一个错误。
+- [ ] 补充全局级别重设和重复更新的测试。
 
 **交付：** 无 VFS 依赖的策略 API，支持可验证的选择计划和明确更新语义。
 
 ### D4：用户态控制接口和 MVP 验收
 
 - [x] 在 procfs 静态目录中注册 `/proc/dynamic_debug/control`。
-- [x] 限制单次命令为 256 字节，检查 UTF-8、命令语法、偏移和写入时的 `SYS_ADMIN` 能力。
-- [x] 使用 `VmPrinter::new_skip` 支持偏移读取，列出 Debug 站点及其覆盖状态。
-- [x] 添加 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`，验证读取站点、开启/关闭/恢复默认、无效/超长命令、偏移读取及非特权写入。
-- [x] 在 x86_64、aarch64、riscv64 的 QEMU 中使用对应架构的 C 程序运行回归用例，三者均输出 `dynamic debug control test passed` 并以状态 0 退出。
+- [x] 将整次写入限制为 4095 字节，按命令检查 UTF-8 和语法，并检查写入时的 `SYS_ADMIN` 能力。
+- [x] 使用 `VmPrinter::new_skip` 支持偏移读取，列出 Debug 站点及其完整标志集合。
+- [x] 添加 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`，覆盖读取站点、添加/清除/替换标志、用 `=_` 清空、无效/超长命令、偏移读取及非特权写入。
+- [x] 在 x86_64、aarch64、riscv64 上重新运行标志位版本的定向控制回归。
 - [ ] 验证 EOF 行为、并发读写和写入竞争。
 - [ ] 验证关闭站点时参数副作用确实不执行，并演示在全局阈值低于 Debug 时只输出选中的站点。
 - [ ] 在 loongarch64 提供可运行用户态测试的镜像方案后，补上该架构的启动及 C 测试。
@@ -166,7 +190,7 @@ flowchart TD
 
 - [ ] 只有 P1–P3 的 runtime 安全门槛通过后，才把 D2 原子 gate 替换为原生分支后端。
 - [ ] 验证宏站点与内联/单态化 slot 的映射，不得存在孤立或冲突的目录项。
-- [ ] 每条控制命令生成一次批量 patch，跳过无变化站点；测试重复写入、失败恢复和并发全局级别更新。
+- [ ] 将命令和全局重设引起的 `p` 位变化转成一批静态分支补丁，跳过打印状态无变化的站点；测试重复写入、失败恢复和并发全局级别更新。
 - [ ] 审计 NMI/#MC、patcher、IPI parking/trap 和紧急日志路径，无法证明安全时保留原子 gate。
 - [ ] 验证早期初始化过渡与紧急日志行为，确保配置锁不进入日志热路径。
 
@@ -174,8 +198,8 @@ flowchart TD
 
 ### D6：质量、性能和日志级别闭环
 
-- [x] 在 x86_64、aarch64、riscv64 上通过 Dynamic Debug C 控制用例。
-- [x] 四种架构的内核构建和链接通过；aarch64、riscv64 启动冒烟测试通过。
+- [x] 在 x86_64、aarch64、riscv64 上验证标志位版本的 Dynamic Debug C 控制用例。
+- [x] 验证标志位版本在四种架构上的内核链接，以及 x86_64、aarch64、riscv64 的启动。
 - [ ] 在 loongarch64 用户态镜像条件具备后补全启动与 C 回归验证。
 - [ ] 按目标架构运行相关 ktest、lint 和用户态回归；只记录实际可用环境中的结果。
 - [ ] 测量禁用/启用成本、目录大小、更新 1/100/1000 个站点的延迟及 SMP/虚拟化尾延迟；保存 release 反汇编。
@@ -202,7 +226,9 @@ flowchart TD
 <details>
 <summary>各架构端到端验证命令</summary>
 
-以下命令在已运行的 `kernel-dev` 容器内执行。测试入口脚本 `/test/run_dynamic_debug.sh` 调用 C 回归程序 `/test/dynamic_debug`，并打印退出状态。各架构的 C 程序必须使用对应架构的用户态工具链编译；测试 initramfs 中还要包含该架构的用户态运行库。测试成功时，来宾输出 `dynamic debug control test passed` 和 `DYNAMIC_DEBUG_C_TEST_STATUS=0`。
+以下命令在已运行的 `kernel-dev` 容器内执行。定向验证时，`/init` 仍是 init 进程，会先挂载 `/proc` 等文件系统，再通过 `script -c` 执行传入命令。由于此启动路径会把直接传入的 ELF 当作 shell 脚本解释，需要用一个 shell 包装脚本启动测试二进制。C 程序内部由 regression 框架自动执行各个 `FN_TEST`，打印每个测试的汇总，并在存在失败时以非零状态退出。各架构的 C 程序必须使用对应架构的用户态工具链编译；测试 initramfs 中还要包含该架构的用户态运行库。
+
+常规全量 regression 流程使用 `make run_kernel AUTO_TEST=regression`，它通过 `/test/run_regression_test.sh` 调用各目录的 `run_test.sh`。下面的定向命令只运行 Dynamic Debug C 测试，不代表全量 regression 流程。
 
 **内核构建与启动冒烟测试：**
 
@@ -220,44 +246,31 @@ make run_kernel TARGET_ARCH=riscv64 AUTO_TEST=boot
 
 **运行 Dynamic Debug C 回归用例：**
 
-`/test/dynamic_debug` 和 `/test/run_dynamic_debug.sh` 都不是内核或 initramfs 构建过程自动生成的文件，而是这次验证时手动加入临时 initramfs 的。C 程序来自 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`：x86_64 可用项目 regression 构建产物或静态编译；aarch64、riscv64 必须使用对应架构的交叉编译器。基础 initramfs 必须与内核架构一致，并包含该程序所需的用户态运行库。
+先用 `make initramfs TARGET_ARCH=<架构> ENABLE_REGRESSION_TEST=true` 构建带 regression 程序的 initramfs。Dynamic Debug 测试二进制会安装在 `/test/fs/procfs/dynamic_debug`。C 程序来自 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`；生成的 initramfs 必须与内核架构一致，并包含对应架构的用户态运行库。
 
-入口脚本 `/test/run_dynamic_debug.sh` 的完整内容是：
-
-```sh
-#!/bin/sh
-/test/dynamic_debug
-status=$?
-echo "DYNAMIC_DEBUG_C_TEST_STATUS=$status"
-exit "$status"
-```
-
-下面展示如何创建入口脚本并把已编译的目标程序放入临时 initramfs。将 `BASE_INITRAMFS` 和 `DYNAMIC_DEBUG_BIN` 替换成对应架构实际使用的基础镜像和 C 程序路径；打包前应确认基础镜像里的 `/test` 目录和 shell 可用。
+下面以 x86_64 为例，基于构建生成的 initramfs 添加启动包装脚本。测试二进制已经在镜像中，无需再手动复制。验证 aarch64 或 riscv64 时，将 `TARGET_ARCH` 改为对应架构，并使用该架构的内核和镜像。
 
 ```sh
-BASE_INITRAMFS=/path/to/architecture/initramfs.cpio.gz
-DYNAMIC_DEBUG_BIN=/path/to/architecture/dynamic_debug
+cd /asterinas
+make initramfs TARGET_ARCH=x86_64 ENABLE_REGRESSION_TEST=true
+
+BASE_INITRAMFS=/asterinas/test/initramfs/build/initramfs.cpio.gz
 IMAGE_ROOT=$(mktemp -d)
 
 gzip -dc "$BASE_INITRAMFS" | (cd "$IMAGE_ROOT" && cpio -id --quiet)
-mkdir -p "$IMAGE_ROOT/test"
-cp "$DYNAMIC_DEBUG_BIN" "$IMAGE_ROOT/test/dynamic_debug"
 cat > "$IMAGE_ROOT/test/run_dynamic_debug.sh" <<'SCRIPT'
 #!/bin/sh
-/test/dynamic_debug
-status=$?
-echo "DYNAMIC_DEBUG_C_TEST_STATUS=$status"
-exit "$status"
+exec /test/fs/procfs/dynamic_debug
 SCRIPT
 chmod +x "$IMAGE_ROOT/test/run_dynamic_debug.sh"
 (cd "$IMAGE_ROOT" && find . -print0 | cpio --null -o -H newc --quiet) \
-  | gzip -1 > /tmp/dynamic-debug-architecture.cpio.gz
+  | gzip -1 > /tmp/dynamic-debug-initramfs.cpio.gz
 ```
 
 打包完成后，将下面相应 QEMU 命令里的 initramfs 路径设为生成的镜像。随后运行相应命令：
 
 ```sh
-# x86_64：/tmp/dynamic-debug-initramfs.cpio.gz 是加入测试程序和入口脚本的 initramfs。
+# x86_64：/tmp/dynamic-debug-initramfs.cpio.gz 是加入启动包装脚本的 initramfs。
 cd /asterinas/kernel
 cargo osdk run \
   --kcmd-args="loglevel=error" \
@@ -317,11 +330,11 @@ OSDK_TARGET_ARCH=riscv64 cargo osdk run \
 - [#4122：启动期与运行时代码补丁提案][#4122]
 - [Asterinas 跟踪事项 #2][#2]
 - [初始实现 PR #3][#3]
-- 同目录 [RFC][rfc]：现状、设计边界和开放问题
+- 同目录 [设计提案][design-proposal]：现状、设计边界和开放问题
 - 同目录 [Linux Dynamic Debug 参考][linux-dynamic-debug] 与 [DebugFS 参考][debugfs]
 
 
-[rfc]: rfc.md
+[design-proposal]: design-proposal.md
 [linux-dynamic-debug]: appendix/linux-dynamic-debug.md
 [debugfs]: appendix/debugfs.md
 [#2941]: https://github.com/asterinas/asterinas/issues/2941
