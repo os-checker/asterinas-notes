@@ -11,251 +11,239 @@
 
 本提案为 Asterinas 增加可在运行时按调用点筛选的 Debug 日志。第一阶段以静态目录和原子 gate 建立可用的控制语义；待 [#4122] 的通用 runtime patch 机制合入并通过安全验证后，将 x86_64 热路径替换为静态分支。这两个阶段共享目录、选择器和标志操作，因此能测量替换前后的真实收益。设计尚待维护者讨论。
 
-## 问题与主线现状
+## 背景
 
-[#2941] 描述了全局开启 Debug 后，systemd 等后台进程的大量 syscall 日志淹没目标程序日志的问题。编译期裁剪需要重编译，无法用于运行中逐步缩小诊断范围。该议题也提出两个架构问题：OSTD 与 kernel 各负责什么，以及 Linux 的 module/function/file 选择器如何映射到 Rust 路径与组件。
-
-例如，开发者只想弄清一次 `accept` 为什么失败。主线的 `kernel/core/src/syscall/accept.rs` 已经有记录 socket fd 和地址参数的 `debug!`，但把全局级别从 Info 调成 Debug 会同时打开其他系统调用的日志。保持 Info 则连这条诊断信息也看不到。提案允许开发者先维持全局 Info，只启用 `accept.rs` 的站点，重现一次问题后关闭这些站点。这个选择针对**内核源码中的日志位置**。其他进程经过同一个站点时也会输出。
-
-这里的**调用点**是源码中一次日志宏的展开位置。例如，`accept.rs` 里记录 fd 的 `debug!` 和同一文件里记录 flags 的 `debug!` 是两个调用点。要在重现之前选中它们，系统必须能列出从未执行过的站点。主线的 `Record` 要等到日志准备输出时才创建，因此设计需要在编译时登记一份站点目录。
-
-这些主线能力构成新设计的接入点。
-
-| 位置 | 主线行为 | 对设计的影响 |
-|---|---|---|
-| `ostd/src/log/macros.rs` | `debug!` 委托给 `log!`；`log_enabled!` 先检查 `STATIC_MAX_LEVEL` 和原子全局 `max_level()`，通过后才构造含格式参数的 `Record` | 可在参数求值前加入逐站点 gate；当前没有静态调用点目录 |
-| `ostd/src/log/logger.rs` | `Record` 携带 level、prefix、module path、file、line；`set_max_level` 同步 OSTD 和第三方 `log` 的全局级别，并要求顺序调用 | 瞬时 `Record` 不能列举未执行站点；新增控制路径须协调全局级别更新 |
-| `ostd/src/log/bridge.rs` | 第三方 `log` crate 的 Trace 映射为 OSTD Debug，桥接仍依赖全局级别 | 第一方逐点控制不会自动覆盖第三方日志；第一方没有独立 Trace 级别 |
-| `kernel/core/comps/logger` | 内核 logger 接收并输出已经构造的 `Record` | 在后端过滤已晚于格式参数求值 |
-| `kernel/core/src/fs/fs_impls/procfs` | 主线已有 procfs 文件框架，但没有 `dynamic_debug/control` | 可承载拟议控制文件；目录与规则机制仍需新增 |
-
-OSTD 第一方使用从 Emerg 到 Debug 的八级 syslog 严重性。主线尚无逐点状态，也无法在运行时仅开启选定的 Debug 调用点。
+排查一次 `accept` 失败时，开发者可能只需要 `accept.rs` 里的几条 Debug 日志。全局开启 Debug 会让其他路径的日志一并涌入，淹没所需信息。Dynamic Debug 让开发者在运行时开启选定的 `debug!` 调用点，复现问题后再关闭。这项控制作用于源码中的调用点，任何进程经过已开启的站点都会触发其日志。
 
 ## 目标与范围
 
-- 按调用点、文件、行号、Rust module path/组件启停 Debug 日志；提供可查询目录。
-- 禁用路径不求值日志参数，不分配、不加锁、不遍历规则；x86_64 目标是由静态分支承担筛选，无额外数据加载或间接调用。用生成代码与基准验证，避免宣称绝对零开销。
-- 保留旧启动行为和编译期裁剪；其他架构允许原子 fallback。
-- 支持有权限的用户态运行时控制；并发更新安全、错误可解释。
-- 首期不要求完整 debugfs、动态模块加载、任意级别按调用点过滤、跨架构 native text patching、static call、ftrace/eBPF，以及按 PID/进程过滤（后者是独立需求，文件过滤无法选择某一进程）。
+- **日志层**由 OSTD 登记 `debug!` 站点并逐点控制输出。先支持原子开关，再评估 x86_64 静态分支优化。
+- **接口层**通过 `/proc/dynamic_debug/control` 列出站点，并支持按模块、文件或行号启停，也可一次开关全部站点。
 
 ## 设计概览
 
-本设计沿[路线图][roadmap]分三阶段推进。表中编号表示工作项，不表示当前 upstream `main` 已具备相应能力；第二阶段可以与第一阶段并行开发，但第三阶段必须等待两者完成。
+Dynamic Debug 分成日志层和接口层。日志层由 OSTD 管理调用点、开关状态和日志执行路径。接口层由 kernel 的 procfs/VFS 接收命令，把选择器匹配到 OSTD 目录中的站点，再提交标志更新。首期用原子状态交付这套控制语义。静态分支是日志层的后续优化，使用同一套目录和控制命令，并独立验收安全性及性能。详细阶段安排见[路线图][roadmap]。
 
-| 阶段 | 路线图工作项 | 交付与依赖 | 用户可见行为 |
-|---|---|---|---|
-| 1. 建立 Dynamic Debug | D0–D4：约定接口、登记调用点、实现原子 gate、策略和 procfs 控制文件 | 不依赖运行时改码；先验证禁用时参数不求值、权限、并发和目录完整性，记录原子热路径基线 | 可读取未执行站点，并在运行时按站点开关第一方 Debug 日志 |
-| 2. 独立提供代码补丁 | [#4122] 的 P1–P3：启动期 slot、SMP runtime patch、安全静态分支 API | OSTD 验证指令修改、CPU 同步及异常上下文；可并行开发，不改变第一阶段控制文件 | Dynamic Debug 仍通过原子 gate 工作 |
-| 3. 接入并衡量静态分支 | D5–D6：批量 patch、x86_64 后端替换、安全与性能验收 | 同时依赖第一阶段的稳定策略/目录与第二阶段的安全 API；在相同负载下比较原子与静态分支 | 控制语义保持不变，x86_64 关闭热路径改用静态分支；其他架构仍可用原子后端 |
+### 日志层
 
-贯穿三个阶段的职责边界和数据流保持稳定：
+#### 站点状态
 
--  **日志执行路径：** OSTD 的 Debug 宏生成静态站点元数据；调用时先检查站点 gate，只有启用才构造 `Record` 并交给现有 logger。第一阶段 gate 读原子状态，第三阶段在 x86_64 可换为静态分支；非 Debug 宏仍走原全局过滤。
--  **配置路径：** kernel 通过 procfs/VFS 接收受权命令，解析选择器并计算站点策略，再调用 OSTD 提供的安全 gate 更新接口。目录、选择器和文件语义不随 gate 后端替换而改变。OSTD 负责静态注册与未来的 unsafe 指令补丁实现，kernel 保持 `deny(unsafe_code)`。
+每次 `debug!` 展开登记一个 `LogSite`，记录 Rust 模块路径、文件、行号和状态。状态保存一组 `DebugFlags`，包括打印开关和输出所需的附加标志。链接器保留 `.log_sites`，OSTD 通过段边界建立目录，因此从未执行的站点也可枚举。目录序号只在本次启动有效，同一 `file:line` 可以对应多个站点。用户接口展示源码位置和标志，代码地址留在 OSTD 内部。链接产物还需要核对段对齐、记录连续性，以及泛型、内联和 LTO 对站点和执行槽的影响。
 
-以下各节依次定义站点与宏、控制接口、后端替换，以及更新和安全约束。详细工作拆分与验收记录仍由[路线图][roadmap]维护。
+#### 打印规则
 
-### 调用点目录
+假如全局日志级别是 Info，开发者想开启 `accept.rs` 的 Debug 日志。开关必须放在调用点，因为 logger 收到 `Record` 时，格式参数已经求值。一个启用的 Debug 站点才构造 `format_args!` 和 `Record`，再交给现有 logger。关闭时，像 `debug!("peer = {:?}", inspect_peer())` 这样的调用会跳过 `inspect_peer()`。
 
-第一阶段让每次 Debug 宏展开生成静态描述符，至少记录完整 Rust module path、源码路径、行号和 gate。目录在启动时即可枚举未执行的站点。站点 ID 只保证本次启动内唯一，可取目录序号；同一 `file:line` 可能因宏展开或不同 crate 碰撞，不可作唯一键，也不应向用户态暴露代码地址。候选扩展字段为 column、prefix 和可提取的原始 format literal。不要把 `format_args!` 或运行时参数存入静态表。
+首期支持标志控制日志内容。`p` 决定是否生成记录。站点开启后，`m`、`f`、`l`、`t`、`s` 分别请求附加模块名、函数名、源码行号、线程 ID 和源文件名，`d` 请求附加栈回溯。模块、文件和行号来自调用点，线程 ID 和栈回溯在生成记录时取得。函数名需要显式提供或由编译期机制提取，模块路径仍作为模块名显示。只有通过站点开关后，才收集这些附加信息。
 
-主线的 `debug!` 只是转发给通用 `log!`；逐点筛选要求改变 Debug 与其他级别的宏展开路径，因为 logger 后端收到记录时，格式参数已经求值：
+通用 `log!` 继续在格式化前检查编译期上限 `STATIC_MAX_LEVEL` 和运行时全局级别。这个规则也适用于直接传入 `Level::Debug` 的调用、`info!` 和 `warn!` 等级别宏。只有调用 `debug!` 才登记可逐点控制的站点。`log_enabled!()` 回答的仍是全局过滤结果，第三方 `log` bridge 也继续使用全局级别。
 
-| 调用形式 | 拟议展开路径 | 兼容要求 |
-|---|---|---|
-| `debug!("value={value}")` | 生成 Debug 站点描述符，在构造 `format_args!` 前检查逐点 gate | 保留既有格式参数和隐式捕获写法；启用条件改为本站点的打印位与编译期上限共同决定 |
-| `log!(Level::Debug, "value={value}")` | 使用普通全局过滤，无站点描述符 | 级别参数仍须是编译期常量；需要逐点控制时使用 `debug!` |
-| `info!`、`warn!` 等非 Debug 调用 | 继续使用编译期上限与全局级别，不生成可控制的 Debug 站点 | 不改变其他级别的启用条件与参数求值时机 |
+#### 站点开关与全局日志级别的优先级
 
-Linux 提供相近的分工：启用 Dynamic Debug 的构建中，`pr_debug()` 展开为描述符、`DYNAMIC_DEBUG_BRANCH()` 和 `__dynamic_pr_debug()`；`pr_info()` 直接展开为 `printk(KERN_INFO ...)`。前者通过 gate 后最终仍调用 `printk`，区别在调用点元数据与进入输出路径前的控制，而非完全独立的输出后端。未启用 Dynamic Debug 时，`pr_debug()` 又会依 `DEBUG` 构建配置退化为普通 `printk(KERN_DEBUG ...)` 或不输出。
+`debug!` 是否登记为 Dynamic Debug 站点，由独立的编译期配置决定。已登记的站点默认关闭，运行时由各自的 `p` 位决定是否生成记录。即使 `STATIC_MAX_LEVEL=Info`，也可以用 `+p` 开启已登记的 Debug 站点。改变普通日志的全局级别不影响这些站点。
 
-站点注册由调用的宏决定。`debug!` 在调用点保留描述符，`log!` 根据编译期上限和全局级别控制输出。未来的 `class` 或显式函数标签也可以由 `debug!` 接收，例如 `debug!(class: "fs", "...")`。Rust 没有稳定的通用 `function_name!`，模块路径继续表示模块。最终 ELF 仍需核对段对齐、边界以及泛型单态化、内联和 LTO 的影响。一个逻辑站点有多个执行槽时，更新必须覆盖全部。
+指定选择器可以开关匹配的站点。省略选择器时，命令匹配全部已登记站点。
 
-### 从宏展开到日志输出
+```sh
+# 启用所有已登记的 Debug 站点。
+echo "+p" > /proc/dynamic_debug/control
 
-下面摘编自 `ostd/src/log/macros.rs` 的原子 gate 路径。以 `debug!("sockfd = {sockfd}")` 为例，`debug!` 在调用点定义静态对象 `__SITE`，所以即使这条日志一次也没打印过，它仍有一份可枚举的描述符。
+# 关闭所有已登记的 Debug 站点。
+echo "-p" > /proc/dynamic_debug/control
+```
+
+批量命令和单点命令修改的是同一份状态，按执行顺序生效。这与 Linux Dynamic Debug 的站点控制和无选择器批量操作一致。 [Linux Dynamic Debug 文档](https://docs.kernel.org/admin-guide/dynamic-debug-howto.html)
+
+#### 首期采用原子状态
+
+首期用 `AtomicU8` 保存每个站点的标志。热路径读取本站点的字节并检查 `p`，仅通过 Dynamic Debug 命令更新这个位。它使目录可见的状态与调用点使用的状态来自同一个字段。
 
 ```rust
-#[used]
-#[unsafe(link_section = ".log_sites")]
-static __SITE: $crate::log::LogSite = $crate::log::LogSite::new(
-    module_path!(), file!(), line!(),
-);
+// LogSite 的读取路径，省略站点注册。
+pub fn flags(&self) -> DebugFlags {
+    DebugFlags::from_bits_truncate(self.state.load(Ordering::Relaxed))
+}
 
-if __SITE.enabled() {
-    $crate::log::__write_log_record(&$crate::log::Record::new(
-        $crate::log::Level::Debug, __log_prefix!(), format_args!($($arg)+),
-        module_path!(), file!(), line!(),
-    ));
+pub fn enabled(&self) -> bool {
+    self.flags().contains(DebugFlags::PRINT)
+}
+
+// debug! 在调用点展开的打印路径。
+if __LOG_SITE.enabled() {
+    write_record(/* 在这里构造日志参数、读取所需的附加标志 */);
 }
 ```
 
-`module_path!()`、`file!()` 和 `line!()` 取的是日志调用点的模块、文件和行号。`#[used]` 让编译器保留这份静态对象，`link_section` 让对象进入 `.log_sites`。执行日志时，`enabled()` 先读取站点状态。只有它返回 true 才构造 `format_args!`。因此，如果日志写成 `debug!("peer = {:?}", inspect_peer())`，关闭站点时也会跳过 `inspect_peer()`。
+配置写者共用一把锁，一条命令对同一批站点的更新与其他 Dynamic Debug 命令串行执行。宏的热路径只读原子状态。并发日志可以在一轮更新中看到部分站点的新值和部分站点的旧值，已通过 gate 的日志也可能在关闭后输出。这个模型只要求数据访问和 logger 本身满足调用上下文的约束。它无需改写指令或停驻其他 CPU，为控制接口、跨架构功能和性能测量提供首期基线。
 
-内核需要知道这些对象收集到哪里。下面是 MVP 的 x86_64 OSDK 链接器脚本中相应的一段。
+#### 静态分支及其与 [#4122] 的接口
 
-```ld
-.log_sites : AT(ADDR(.log_sites) - KERNEL_VMA) {
-    __log_sites_start = .;
-    KEEP(*(SORT(.log_sites)))
-    __log_sites_end = .;
-} : data
+静态分支把判断从每次经过站点移到配置更新时。以 x86_64 为例，关闭时经过五字节 NOP，开启后同一槽位换成 JMP，跳到编译器已经知道的日志启用出口。宏仍在出口判定之后才构造日志参数。其实际指令布局和记录格式须在最终 ELF 中核对。
+
+[#4122] 提议的是 OSTD 通用代码补丁设施。Dynamic Debug 负责目录、选择器、标志和开关规则，通用设施负责指令补丁及 CPU 同步。集成时，每个逻辑站点有独立的 static key。若同一逻辑站点产生多个执行槽，更新要覆盖该 key 对应的全部槽。例如，下面用 [#4122] 的候选接口表示两个 `debug!` 站点。宏在每个调用点声明一个初始关闭的 key，并把同一 key 的补丁构造入口登记到对应的 `LogSite`。示意代码省略站点登记和日志记录的构造细节。
+
+```rust
+// debug! 内部：原 if __LOG_SITE.enabled() {
+ostd::define_static_branch! {
+    static RX_DEBUG = false;
+}
+if RX_DEBUG.is_enabled_unlikely() {
+    write_record(/* 在这里构造日志参数、读取所需的附加标志 */);
+}
+
+// 配置路径：一条命令同时开启 RX 其他站点。
+let patches = [
+    RX_DEBUG.set_enabled_patch(),
+    ... // 其他 DEBUG.set_enabled_patch()
+];
+ostd::code_patch::apply_patches(patches)?;
+// 成功后，更新两个 LogSite 中用于目录回读的 PRINT 位。
 ```
 
-`KEEP` 让链接器保留收集到的输入段，两个符号标出目录的范围。这个段放在可写数据区域，因为每条 `LogSite` 中含有运行时会修改的原子状态。OSTD 的 `sites()` 用边界建立 `&'static [LogSite]`，procfs 只通过这个接口遍历。形成切片之前，需要验证边界对齐、记录连续以及长度计算符合 Rust 的指针和切片安全约束。MVP 的 `site.rs` 使用 `offset_from` 计算长度，正式实现仍需论证链接器边界是否满足该操作的前提。跨 crate 宏展开也需核对 `#[unsafe(link_section)]` 与 kernel 的 `deny(unsafe_code)` 是否兼容。
+原子版本通过 `flags().contains(DebugFlags::PRINT)` 决定是否进入打印路径。静态分支版本用 `is_enabled_unlikely()` 在调用点生成关闭时顺序经过的槽位。对于 `-p`，配置侧改用 `set_disabled_patch()` 构造补丁，提交方式相同。两种写法都在通过开关后才构造日志参数；静态分支仍保留 `LogSite` 用于目录查询、配置和附加输出标志。
 
-目录中的每个 `LogSite` 都来自 `debug!`。procfs 可以直接遍历和匹配这些站点，描述符也无需保存级别字段。
+一次命令可命中多个 key，建议按以下步骤接入。
 
-### 控制接口
+1. 计算匹配站点更新前后的 `p` 值，原生站点只为变化的 key 准备补丁。仅更新格式标志时，指令保持原样。
+2. 在配置锁下将原生站点的补丁合成一批，通过 [#4122] 的安全接口一次提交。匹配所有站点的命令也走同一条批量路径。这样一条命令可以只做一次 CPU 同步。
+3. 补丁成功后再发布目录状态。若接口允许部分写入，必须回滚或明确重同步，使目录和实际分支恢复一致，再处理下一次配置更新。
 
-#### 控制文件和目录
+`define_static_branch!`、`set_enabled_patch()`、`set_disabled_patch()` 和 `code_patch::apply_patches()` 是候选接口名，最终按 [#4122] 实际合入的 API 调整。原型的五字节槽位和暂时的模块白名单可用来验证设计。正式接入由 OSTD 的安全接口约束调用者，kernel 只提交站点状态变更。参见[运行时补丁附录][runtime-patching]和[原型的 ELF 与改码流程](implementation.md)。
 
-首期拟在 `/proc/dynamic_debug/control` 提供虚拟控制文件，无需先实现完整 debugfs。读取时按当前静态站点及其开关生成目录，包含未执行的调用点；写入时依次执行命令并更新各自匹配的站点，不保存命令文本，也不保存历史日志。建议每行展示站点 ID、源码位置、完整 Rust module path 和启停状态。ID 仅在本次启动有效；逐段读取应遵守文件偏移并控制内存占用。例如，目录可以呈现为以下形式（字段与转义仍待确定）：
+#### 两种后端的安全边界
+
+原子后端更新数据。其他 CPU 在读取时可以看到旧值或新值，单个站点的读取不会读到一条被部分改写的指令。静态分支更新可执行代码，即使写者已经用互斥锁序列化，其他 CPU 仍可能正在取指或从异常路径进入该站点。因此原生后端需要两层验收。
+
+| 层次 | 静态分支需要验证的条件 |
+|---|---|
+| OSTD 补丁机制 | 验证槽位、指令边界、目标、重叠和旧指令状态。按架构要求处理代码页写权限、指令可见性和在线 CPU 同步。将 unsafe 和代码页写操作封装在 OSTD。 |
+| Dynamic Debug 调用点 | 按实际可达路径审查普通 IRQ、NMI、机器检查、panic 和 patcher 回调。以 IPI 停驻为基础时，补丁期间仍可能执行到的站点保留原子后端。改码和停驻路径须避免递归日志，也须避免等待被停驻 CPU 持有的锁。 |
+
+Linux 的 x86 text patching 可作为安全协议的参考。Asterinas 需要针对 [#4122] 实际实现重新审查哪些异常上下文可以执行被修改的站点，随后再扩大原生后端的覆盖范围。
+
+#### 性能验证
+
+在连续经过 32 个关闭站点的场景中，静态分支耗时约为原子后端的 **五分之一**。宿主用户态微基准测得的配对耗时比中位数为 19.5%，同一 Asterinas 内核中使用真实 `debug!` 站点测得 19.42%。反汇编显示，静态分支组执行连续的五字节 NOP，原子组逐站执行标志加载、位测试和条件跳转。
+
+单站点微基准和完整 `fchdir` 路径的对照均未观测到静态分支加速。前者每次循环只经过一个站点，后者的计时还包括系统调用进出和文件描述符处理。代表性工作负载的吞吐、延迟以及批量改码开销仍待测量。测试方法、反汇编和原始样本见[实现与验证记录](implementation.md)。
+
+### 接口层
+
+#### 控制文件的读写
+
+首期通过 `/proc/dynamic_debug/control` 提供目录和写入入口。它沿用 Linux Dynamic Debug 的控制文件路径及常用命令形式，目录字段采用 Asterinas 的 Rust 站点信息。之后可将 debugfs 别名接到同一控制后端。
+
+读操作按当前目录和标志生成文本，包含尚未执行的站点，支持按文件偏移分段读取和 EOF。建议每行展示以下字段，序号和路径取自实际构建。
 
 ```text
 # id file:line module flags
 42 kernel/core/src/syscall/accept.rs:19 aster_core::syscall::accept =_
 ```
 
-目录行中的序号和模块路径以实际构建为准。目录用 `=flags` 显示站点当前的完整标志集合，例如 `=p` 表示仅设置了打印位，`=_` 表示集合为空。未来的 debugfs 路径可以接到同一后端。
+写操作接收更新命令，内核按选择器找到站点并提交标志变更。目录显示完整标志集合，比如 `=p` 表示只设置打印位，`=_` 表示集合为空。控制文件保存的是站点状态，读取目录无需保留历史命令和日志。
 
-#### 命令语法和选择器
+#### 命令格式、选择器与标志
 
-一条命令的形式是 `选择器 值 动作`。选择器决定这条命令匹配哪些 Debug 站点，目录遍历发生在配置路径。一次写入可以包含多条命令，以换行或分号分隔。命令内的 ASCII 空白分隔字段。空命令会被跳过，从以 `#` 开头的字段到该命令结束视为注释。 [Linux 参考][linux-dyndbg]
+首期一条命令包含一个标志动作和至多一个选择器，字段之间以 ASCII 空白分隔。
 
-| 选择器 | Linux 的匹配方式 | Asterinas 首期设计 | 示例 |
-|---|---|---|---|
-| `module` | 按内核模块名匹配，可用 `*`、`?` | 匹配完整 Rust module path；支持精确值或末尾 `*` 前缀匹配。crate、module path 与 component 不假定一一对应 | `module aster_core::fs::*` |
-| `file` | 源码树路径或 basename；支持通配，也可带函数或行号后缀 | 源码路径或 basename 精确匹配；源码路径支持末尾 `*` 前缀匹配 | `file inode.rs` |
-| `line` | 单行、闭区间及开放区间 | 首期仅十进制单行；范围留作扩展 | `line 1603` |
-| `func` | 函数名及通配 | 暂不支持；Rust 没有稳定的通用 `function_name!` | — |
-| `format` | 静态格式模板的字面子串，不匹配运行时格式化结果 | 暂不支持；需要先安全提取静态模板 | — |
-| `class` | 模块预先定义的类别名 | 暂不支持；若引入须定义组件/类别映射 | — |
+```text
+[<选择器> <值>] <+|-|=><flags>
+```
 
-Linux 还允许多个选择器隐式取交集，以及用空选择器匹配全部。Asterinas 首期每条命令要求恰好一个选择器。组合条件、行号范围和一般 glob 留作后续扩展。非法关键词、动作或编码返回 `EINVAL`。语法正确但匹配零个站点时，命令成功且没有任何状态变化。
+一次写入可以包含多条命令，用换行或分号（`;`）分隔。支持以 `#` 开头的整行注释，也支持在一条命令末尾用空白加 `#` 写行尾注释。解析器先按分隔符切分，再忽略从 `#` 开头的字段到当前命令片段末尾的内容。
 
-#### 启停站点和设置全局级别
+```text
+# 打开收包路径，并关闭 accept.rs 中的站点。
+module aster_core::net::* +p; file accept.rs -p
+line 1603 +p  # 额外打开第 1603 行的站点。
+```
 
-每个站点用 `AtomicU8` 保存一组标志位。执行 Debug 日志时只检查 `p`（print）位。其余六位沿用 Linux 的含义：`t` 表示线程 ID，`m` 表示模块名，`f` 表示函数名，`s` 表示源文件名，`l` 表示行号，`d` 表示栈回溯。首版接受、保存和显示这六个位，但它们暂时不改变日志输出。
-
-| 动作 | 对匹配站点的作用 | 例子 |
+| 选择器 | 首期支持 | 后续扩展 |
 |---|---|---|
-| `+标志` | 添加这些位，保留其余位。 | 只有 `m` 时写入 `+p`，结果为 `=pm`。 |
-| `-标志` | 清除这些位，保留其余位。 | 写入 `-p`，`=pm` 变成 `=m`。 |
-| `=标志` | 把整组位替换为指定集合。 | 写入 `=p` 只留下 `p`，写入 `=_` 清空全部位。 |
+| `module` | 匹配完整 Rust module path，支持精确值或末尾 `*` 前缀匹配，如 `module aster_core::fs::* +p` | 更一般的 glob。crate、Rust 模块和 component 的映射需要单独定义。 |
+| `file` | 源码路径或 basename 精确匹配，源码路径支持末尾 `*` | Linux 的一般 glob、函数或行号后缀。 |
+| `line` | 十进制单行，如 `line 1603 -p` | 闭区间和开放区间。 |
+| `func`、`format`、`class` | 暂不支持 | 分别需要函数元数据、可提取的静态格式模板和类别映射。 |
 
-`_` 表示空集合，因此 `+_` 和 `-_` 都不改变状态。模块、文件和行号只决定本次命令更新哪些站点。假如先用 `module … +p` 开启模块，再用 `file … -p` 关闭其中一个文件，重跑模块命令会重新打开该文件。这些命令都直接更新站点，无需维护额外的模块策略。
+省略选择器时匹配全部站点。多个选择器取交集以及一般 glob 留作扩展。Linux 语法与首期子集的差异详见下节和 [Linux 参考][linux-dyndbg]。
 
-启动时，内核根据全局日志级别初始化各站点的打印位。随后每次调用 `set_max_level()` 都重设所有 Debug 站点的 `p` 位，保留其他标志。全局 `Off` 或编译期排除 Debug 时，试图设置 `p` 的命令返回 `EINVAL`。清位和只修改其他标志的命令仍可执行。
+| 动作 | 对匹配站点的作用 |
+|---|---|
+| `+flags` | 加上指定的位。例如 `=m` 加 `+p` 得到 `=pm`。 |
+| `-flags` | 清除指定的位。例如 `=pm` 加 `-p` 得到 `=m`。 |
+| `=flags` | 整体替换。用 `=p` 只保留打印位，用 `=_` 清空。 |
 
-以 `accept.rs` 为例，在全局 Info 且编译时保留 Debug 的内核中，可以先确认目标文件在目录里，只开启该文件，重现后再关闭。
+以下是 `ostd/src/log/site.rs` 中的站点标志定义，省略了原型注释。
+
+```rust
+bitflags! {
+    /// Dynamic Debug flags stored at a log site.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct DebugFlags: u8 {
+        /// Prints the message.
+        const PRINT = 1 << 0;
+        /// Requests the module name.
+        const MODULE = 1 << 1;
+        /// Requests the function name.
+        const FUNCTION = 1 << 2;
+        /// Requests the source line.
+        const LINE = 1 << 3;
+        /// Requests the thread ID.
+        const THREAD = 1 << 4;
+        /// Requests the source filename.
+        const SOURCE = 1 << 5;
+        /// Requests a stack trace.
+        const STACK = 1 << 6;
+    }
+}
+```
 
 ```sh
 control=/proc/dynamic_debug/control
 grep -F 'accept.rs:' "$control"
 printf '%s\n' 'file accept.rs +p' > "$control"
-grep -F 'accept.rs:' "$control"
-# 此时重现一次 accept 失败并查看内核日志。
+# 重现问题后，仅清除同一批站点的打印位。
 printf '%s\n' 'file accept.rs -p' > "$control"
 ```
 
-如果初始没有其他标志，第一次写入后会显示 `=p`，第二次写入后显示 `=_`。若已有其他标志，`-p` 会保留它们。目录里有同名文件时，可以使用完整源码路径。
+命令直接改匹配站点的标志。例如先用模块命令打开一组站点，再用文件命令关闭其中一部分，重跑先前的模块命令会重新打开这部分。站点无需维护独立的模块策略。
 
-上限按**整个 `write()`** 的字节数计算，最多 4095 字节，包含分隔符和空白。超过上限返回 `E2BIG`，整批都不执行。空写入返回 0。写入偏移不参与解析，每次写入独立处理，不缓存跨写入的半条命令。除文件权限外，内核要求写入者在初始用户命名空间具有 `SYS_ADMIN`。通用 `log!`、`log_enabled!()` 和第三方 `log` bridge 仍使用全局级别。因此只启用 `accept.rs` 时，`log_enabled!(Level::Debug)` 仍可能返回 false，它回答的是全局查询。
+#### 解析、错误与多行处理
 
-#### 按顺序处理一次写入
+一次 `write()` 是一个完整输入。写入开始时检查文件权限和初始用户命名空间的 `SYS_ADMIN`，再检查整批长度并完整复制输入。写入偏移不参与解析，跨写入的片段各自处理。长度上限为 4095 字节，包含分隔符和空白。
 
-例如一次写入 `module aster_core::syscall::* +p; typo x +p; file accept.rs -p`。内核先开启匹配的模块站点，第二条因选择器非法而失败，第三条仍会关闭匹配的 `accept.rs` 站点。最终 `write()` 返回 `EINVAL`，但第一条和第三条的变更都已经生效。如果有多个错误，返回最后一个错误。全部处理成功时返回本次写入的字节数。
+| 情况 | 首期结果 |
+|---|---|
+| 空写入 | 返回 0。 |
+| 全部命令成功 | 返回这次写入的字节数。合法选择器匹配零个站点也算成功。 |
+| 缺少能力或写权限 | 缺少 `SYS_ADMIN` 返回 `EPERM`，文件权限拒绝由 VFS 返回其错误。整批跳过。 |
+| 整批超过 4095 字节或复制失败 | 超长返回 `E2BIG`，用户内存复制故障返回 `EFAULT`。整批跳过。 |
+| 单条命令语法错误 | 无效 UTF-8、字段缺失或多余、未知选择器、非法行号、动作或标志返回 `EINVAL`。记录错误后继续下一条。 |
 
-`ControlOps::write_at()` 先验证权限和整批长度，然后把输入交给 `execute_commands()`。它按换行或分号切分，每次调用 `parse_command()` 解析一条，再由 `select_sites()` 找到匹配项。下面摘编自单条命令的更新路径。
+输入按换行或分号切分，再逐条解析。空片段和仅含注释的片段跳过。字段中以 `#` 开头的 token 到该片段结束视为注释。每条合法命令匹配站点后由 OSTD 串行更新。其他配置写者可以在同一次写入的两条命令之间提交自己的更新。
 
-```rust
-let selected = select_sites(catalog, command.selector);
-if !selected.is_empty() && !update_debug_flags(&selected, command.clear, command.set) {
-    return Err(errno!(EINVAL, "Debug logging is disabled by the log level"));
-}
-Ok(())
+例如一次写入以下三行。
+
+```text
+module aster_core::syscall::* +p
+typo x +p # This errs.
+file accept.rs -p # But continue processing this line.
 ```
 
-例如 `module aster_core::syscall::accept +p` 会精确匹配这个 Rust 模块路径。写成 `module aster_core::syscall::* +p` 时，末尾的 `*` 表示按前缀匹配，命令会为所有匹配的 Debug 站点设置 `p`。
-
-OSTD 在同一把配置锁下处理这次写入和全局级别变更。验证通过后，用 `site.flags().difference(clear) | set` 计算各站点的新标志，再写入 `AtomicU8`。宏执行时，`LogSite::enabled()` 的核心判断如下。
-
-```rust
-STATIC_MAX_LEVEL.is_enabled(Level::Debug) && self.flags().contains(DebugFlags::PRINT)
-```
-
-对编译期已知的 Debug 调用，热路径读取本站点的标志并判断 `p` 位，无需再读取全局级别。切换到静态分支后，配置路径比较每个站点更新前后的 `p` 位，只为打印状态改变的站点生成 NOP 或跳转补丁。仅改变格式标志时，无需改写指令。
-
-### `#4122` 与执行后端的分阶段关系
-
-[#4122] 提议 OSTD 的通用代码补丁设施，不负责日志目录或查询策略。Dynamic Debug 按以下顺序落地，以便验证功能并衡量优化收益：
-
-1. **先合入原子后端。** 每个站点以原子状态控制 Debug 输出；验证控制接口、选择器、权限及禁用时不求值参数。记录关闭热路径成本、目录体积和批量配置延迟，作为性能基线。
-2. **独立合入 [#4122]。** OSTD 完成通用 runtime patch，并验证多 CPU 同步、异常上下文及代码页权限；Dynamic Debug 的用户接口此时不变。
-3. **再替换 x86_64 gate。** 用每站点静态分支取代原子读取，保留目录、标志和控制语义；其他架构继续使用原子 gate。在相同工作负载下比较关闭路径、切换延迟与代码体积，再决定是否采用该优化。
-
-以下展示调用侧 API 的预期变化，均为示意而非主线已有接口；描述符和二元启停语义保持不变，静态分支由每个站点单独拥有：
-
-```rust
-// 第一阶段：宏展开后，先检查编译期上限，再查询站点的原子 gate。
-if STATIC_MAX_LEVEL.is_enabled(Level::Debug) && SITE.enabled() {
-    write_record(/* 此处才构造 format_args! */);
-}
-// 配置侧：update_debug_flags(&selected, clear, set) 更新匹配站点。
-
-// 第三阶段：相同宏位置改用站点独有的静态分支。
-if STATIC_MAX_LEVEL.is_enabled(Level::Debug) && SITE.branch().is_enabled_unlikely() {
-    write_record(/* 此处才构造 format_args! */);
-}
-// 配置侧：把所有变化站点的 set_enabled_patch()/set_disabled_patch()
-// 构造成一批 CodePatch，再调用 code_patch::apply_patches(...)。
-```
-
-`define_static_branch!`、`set_enabled_patch`、`set_disabled_patch`、`apply_patches` 是 [#4122] 的候选 API，集成时以实际合入接口为准。每站点需要独立的 key；共享一个 key 会错误地联动多个日志点。静态分支阶段的全局级别更新也必须生成一批补丁，将所有 Debug 站点重设为新级别对应的值。关闭时的实际机器码布局须通过反汇编确认，不能假定 NOP 必然等同某种跳转。
-
-### 更新与并发
-
-**为什么要协调。** 一个选择器可能命中成千上万个站点；同时，其他 CPU 正在执行日志宏，另一位管理员可能写入相反命令，全局 `set_max_level` 也可能变化。例如，一位管理员启用整个 syscall 模块，另一位同时关闭 `accept.rs`。若两个命令各自逐站点写入，`accept.rs` 内的最终状态可能取决于两次遍历碰到每个站点的先后。配置锁让两条命令按整条命令排序。若逐站点执行 runtime patch，还会反复暂停其他 CPU。主线 `set_max_level` 还同步 OSTD 与第三方 `log` crate，已注明并发调用会令两者失配。故配置路径需要串行化，日志热路径则不应获取该锁。
-
-**Linux 的做法。** `lib/dynamic_debug.c` 用 `ddebug_lock` 保护目录遍历及规则更新，读取目录也通过 seq-file 迭代器持锁；每个描述符的 flags/static key 决定执行。Linux 的多条命令按顺序执行，记录最后一个错误，成功命令的改动立即生效。这说明可以允许读者短暂看到更新中的状态，但接口不能声称原子事务。
-
-**Asterinas 的方案。** 配置路径按以下顺序执行，日志热路径不获取配置锁：
-
-1.  **准备变更：** 在普通任务上下文检查权限和整批长度。按顺序解析每条命令及其匹配站点。单条命令非法时跳过该条并记录错误，无匹配按成功处理。
-2.  **串行提交：** 持配置锁确认命令是否试图在全局 `Off` 时设置打印位。原子后端逐站点写入，读者可能看到新旧混合，不承诺整组同时切换。静态分支后端先构造并验证整批 `CodePatch`，仅调用一次 `apply_patches`，成功后再发布目录中的开关状态。
-3.  **处理失败与全局更新：** 若 patcher 可能部分应用，须回滚或可靠重同步；状态不一致时禁止继续配置。全局级别变更走同一协调路径，并在返回前同步第三方 bridge。
-
-已越过 gate 的日志可能在禁用后输出，这是允许的竞态，不代表配置失败。
-
-### 安全边界
-
-**为什么要考虑运行时改码。** 原子 gate 只修改数据，其他 CPU 最多读到旧或新状态；静态分支会改写正在运行的指令。写者锁仅保护其他写者，不能阻止 CPU 取到一半旧、一半新的指令。普通中断可被关中断或 IPI 停车约束，但 NMI（不可屏蔽中断）和 #MC（机器检查）不遵循普通关中断路径；日志宏可能经 panic、异常、公共 helper 或回调从这些上下文间接到达。这是要审计 *可达调用点* 的原因，而非只检查 NMI handler 文件中有没有 `debug!`。
-
-**Linux 的做法与界限。** Linux 的 Dynamic Debug 通过每站点 static key/jump label 控制执行；x86 text patching 使用专门的指令修改与 CPU 同步协议，而不是仅在写者外面加互斥锁。Linux 的具体协议依赖其架构实现，不能直接推导 Asterinas 的五字节 slot 已对 NMI/#MC 安全。
-
-**Asterinas 的方案。** 第一阶段使用原子 gate，暂不改写指令。启用静态分支前须满足以下条件：
-
--  **证明补丁操作安全：** [#4122] 的 OSTD patcher 验证 slot 边界、目标、重叠、代码页写权限及在线 CPU 同步，并明确处理中断、NMI/#MC 和正在执行 slot 的 CPU。unsafe 与 W^X/可写别名均封装在 OSTD。
--  **审计调用路径：** 检查 panic、异常及 patcher/停车/trap 路径的传递调用图。无法证明从危险上下文不可达的日志点继续使用原子 gate，或暂缓原生后端。patcher 不得递归日志，也不得等待被停车 CPU 持有的锁。
--  **约束控制接口：** 限制全局状态修改权限，考虑源码路径泄漏与敏感 Debug 内容；日志参数不得承担程序正确性所需的副作用。
+第一行开启匹配的模块站点，第二行因未知选择器返回 `EINVAL`，第三行仍继续关闭匹配的 `accept.rs` 站点。最终 `write()` 返回最后一个失败命令的错误。已成功命令的变更仍然生效。这与 Linux 的按序执行习惯一致。单条命令内部的静态分支改码一致性由日志层的批量补丁协议负责。
 
 ## Linux 兼容性与差异
 
-这里的兼容只承诺借鉴 Linux 的入口与部分命令习惯，不承诺其完整文本 ABI。比较依据本地 Linux `Documentation/admin-guide/dynamic-debug-howto.rst`、`include/linux/dynamic_debug.h` 与 `lib/dynamic_debug.c`；详见[Linux 参考][linux-dyndbg]。
+Asterinas 采用与 Linux 相同的站点控制语义。一次写入可以包含多条命令，按顺序执行。选择器决定命令匹配哪些站点，省略选择器时匹配全部。`+`、`-`、`=` 分别添加、清除和替换标志。站点的 `p` 位决定是否生成记录，改变全局日志级别不会改变站点的开关。 [Linux Dynamic Debug 参考][linux-dyndbg]
+
+Asterinas 首期支持 `module`、`file` 和单行 `line` 选择器。依赖组合选择器、复杂 glob、行号范围、函数或 class 的 Linux 脚本需要调整。迁移脚本时也要核对 Rust 路径、目录列格式、权限和附加标志的实际输出格式。
 
 | 方面 | Linux | Asterinas 提案 |
 |---|---|---|
 | 调用点与输出 | `pr_debug()`、`dev_dbg()` 等生成 `_ddebug`，启用后进入 printk | 第一方 OSTD Debug 宏生成描述符，输出仍走现有 logger；第三方 `log` 保持全局过滤 |
 | 目录 | `__dyndbg` 含模块、函数、文件、行、格式串和 flags/class，支持未执行点与可加载模块 | 静态表先记录 Rust module path、文件、行和开关；函数、class、动态模块不在首期 |
 | 路径 | procfs 控制文件；挂载 debugfs 时另有 debugfs 别名 | 首期提供 procfs；debugfs 可后续映射同一后端 |
-| 查询 | selector 取交集，支持 `*`/`?`、范围、空 selector 和多条命令 | 每次写入可包含多条命令，每条命令含一个 selector |
-| 状态 | `+p`/`-p` 设置/清除 print 位，`=p` 赋值为仅 print，`=_` 清空 flags | 同样支持 `+`、`-`、`=`。首版仅 `p` 影响输出 |
-| 全局级别 | dyndbg 选调用点；console loglevel 影响控制台可见性 | 显式站点可在 `loglevel=info` 时输出 Debug；全局 `Off` 是硬总开关 |
 | 热路径 | 有 jump label 时使用 static key，否则检查 flags | 先用原子 gate；[#4122] 合入并验收后可替换 x86_64 为静态分支 |
-
-Linux 脚本即使只用 procfs 与 `module/file/line +p/-p`，也必须检查 Rust 路径、目录列格式和权限。依赖实际输出的格式修饰、复杂 glob、组合选择器、函数或 class 的脚本不能直接复用。在 Asterinas 中，`-p` 直接关闭匹配站点。全局级别再次设置时会重设所有 Debug 站点的打印位。
 
 ## 备选方案
 
@@ -264,7 +252,7 @@ Linux 脚本即使只用 procfs 与 `module/file/line +p/-p`，也必须检查 R
 | 仅在 logger 后端过滤 | 实现简单，但参数已经求值，也无法从执行记录枚举未执行调用点 |
 | 每站点原子状态 | 便于移植与验证，关闭热路径增加原子读取和分支；适合作为第一阶段实现 |
 | 静态分支 | 将成本移到配置操作，符合 [#2941] 的性能目标；依赖 [#4122] 的安全实现 |
-| 仅用编译期 feature | 可以彻底裁剪，但必须重编译；仍保留为硬上限 |
+| 仅用编译期开关 | 适合控制是否纳入 Dynamic Debug 站点。运行时逐点启停需要站点状态。 |
 
 ## 验证与分阶段落地
 
@@ -276,22 +264,11 @@ Linux 脚本即使只用 procfs 与 `module/file/line +p/-p`，也必须检查 R
 
 没有测量结果前不声称静态分支“零开销”。
 
-### 验证标准
-
-MVP 的 procfs 回归用例通过读取目录和重新读取指定偏移，检查目录能否列举站点。同文件的内核单元测试覆盖批量顺序、继续执行、最后错误、零匹配和 4095 字节边界。procfs C 用例用 `+`、`-` 和 `=` 检查标志的添加、清除和整体替换，用 `=_` 验证整组清空。非法标志、非法选择器、超长命令和无权限写入走拒绝路径。验证输出路径还需要实际触发选中的站点，观察日志与参数求值。
-
-1. 同一 boot 内可枚举未执行站点，并按文件、行、模块精确启停；`loglevel=info` 时只有选中的 Debug 点输出，默认行为保持兼容。
-2. 关闭点不求值有副作用的参数；验证 `debug!` 的站点 gate，以及直接 `log!(Level::Debug, ...)`、以编译期常量指定级别和其他级别宏的全局 gate，并覆盖宏卫生、隐式格式捕获、泛型/内联/LTO、早期启动及 bridge 语义。
-3. SMP 并发日志与重复配置不死锁；错误命令和失败 patch 不报告虚假成功；权限与偏移读取正确。
-4. 测量 x86_64 release 反汇编、热路径、二进制/目录体积及批量切换延迟；其他架构原子后端功能一致。
-5. 原生改码通过安全评审后才启用；文档说明接口、限制及典型诊断操作。
-
 ## 待决问题
 
-- 维护者是否接受全局级别更新重设所有 Debug 站点，以及 `Off` 拒绝逐站点启用的行为？
-- 是否按先合入原子后端、再由 [#4122] 替换的顺序推进？OSTD 日志目录注册 API 如何最小化？
-- Linux 兼容入口及 selector 名称、glob 是否需要严格兼容？组件映射由谁维护？
-- 安全的 NMI/#MC 可达性约束与 W^X 何时成为 native backend 的合入门槛？
+- 是否提供 debugfs 控制文件别名 `/sys/kernel/debug/dynamic_debug/control` ？
+  - Linux 的 debugfs 是可选配置，生产环境可能禁用或不挂载它。建议把 `/proc/dynamic_debug/control` 作为常规入口，debugfs 别名按需接入同一后端。
+- 是否按先合入原子后端、再由 [#4122] 替换的顺序推进？
 - `log_enabled!` 与第三方 bridge 的进一步统一是否纳入下一阶段？
 
 ## 依据与参考
