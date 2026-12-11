@@ -53,19 +53,19 @@ The following sections define sites and macros, the control interface, backend r
 
 ### Call site catalog
 
-The first stage emits a static descriptor for each Debug macro expansion, recording at least a full Rust module path, source path, line, level, and gate. The catalog must enumerate sites before they run. A catalog index can identify a site within one boot; `file:line` can collide across macros or crates and is insufficient as an identity. Never expose code addresses to userspace. Candidate extensions include column, prefix, and an extractable literal format template. Do not store `format_args!` or runtime arguments in static metadata.
+The first stage emits a static descriptor for each Debug macro expansion, recording at least a full Rust module path, source path, line, and gate. The catalog must enumerate sites before they run. A catalog index can identify a site within one boot; `file:line` can collide across macros or crates and is insufficient as an identity. Never expose code addresses to userspace. Candidate extensions include column, prefix, and an extractable literal format template. Do not store `format_args!` or runtime arguments in static metadata.
 
 Upstream `debug!` only forwards to generic `log!`. Per-site selection requires a distinct Debug expansion path rather than filtering only in the logger backend:
 
 | Call form | Proposed expansion path | Compatibility requirement |
 |---|---|---|
 | `debug!("value={value}")` | Emit a Debug site descriptor and check its gate before constructing `format_args!` | Preserve formatting syntax and implicit captures; the enabling condition now combines site policy with hard limits |
-| `log!(Level::Debug, "value={value}")` | Use the same per-site path as `debug!`, without bypassing the catalog | `log!` currently requires a compile time level; recognize Debug by the constant's value rather than only by input token spelling, or explicitly restrict supported forms and audit callers |
+| `log!(Level::Debug, "value={value}")` | Use the global filters without emitting a site descriptor | The level remains a compile-time constant. Use `debug!` for per-site control |
 | `info!`, `warn!`, and other non-Debug calls | Retain compile time and global-level filtering, without a controllable Debug site | Preserve their enabling conditions and argument evaluation timing |
 
 Linux makes a similar distinction. With Dynamic Debug enabled, `pr_debug()` expands to a descriptor, `DYNAMIC_DEBUG_BRANCH()`, and `__dynamic_pr_debug()`, while `pr_info()` directly expands to `printk(KERN_INFO ...)`. After its gate, `pr_debug()` still reaches `printk`; the difference is site metadata and the control path before output, not a wholly separate output backend. Without Dynamic Debug, `pr_debug()` becomes ordinary `printk(KERN_DEBUG ...)` or no output according to the `DEBUG` build setting.
 
-These are expansion requirements, not upstream implementation. One viable implementation dispatches inside `log!` by the compile time level value to a Debug site path or the ordinary global path, rather than matching only the literal `Level::Debug` tokens in a `macro_rules!` arm. If this emits static descriptors for non-Debug calls too, the catalog must expose only Debug sites and the extra binary size must be measured. Future `class` or explicit function labels may need extra metadata arguments on `debug!`, for example a proposed `debug!(class: "fs", "...")`. `log!(Level::Debug, ...)` must either offer equivalent metadata syntax or explicitly document that such extensions require `debug!`. Rust has no stable general `function_name!`; a module path must not silently stand in for a function name. Formatting expressions are still constructed only after the gate succeeds. A linker section approach also needs final ELF audits for alignment, bounds, generic monomorphization, inlining, and LTO; all execution slots for one logical site must follow the same policy.
+The macro determines whether a call registers a site. Only `debug!` emits a descriptor, so the catalog can store source location and flags without a level field. Future metadata such as a class or an explicit function label can be added to `debug!`. Rust has no stable general `function_name!`. Both logging paths check their gate before constructing formatting arguments. Final ELF validation also needs to account for alignment, bounds, generic monomorphization, inlining, and LTO. All execution slots for one logical site must follow the same policy.
 
 ### Control interface
 
@@ -121,7 +121,7 @@ Writes need a length bound, UTF-8 and escaping rules, and defined errno values. 
 
 #### Policy and existing logging APIs
 
-Each Debug site has `Inherit`, `ForceOn`, or `ForceOff` policy. `Inherit` follows the global threshold, `ForceOn` can enable selected sites at `loglevel=info`, and `ForceOff` can silence noisy sites at global Debug. The compile time ceiling and global `Off` are hard limits; non-Debug logs keep their global threshold. Reboot restores inheritance, and early boot uses upstream global filtering until the catalog is ready.
+Each Debug site has `Inherit`, `ForceOn`, or `ForceOff` policy. `Inherit` follows the global threshold, `ForceOn` can enable selected sites at `loglevel=info`, and `ForceOff` can silence noisy sites at global Debug. The compile time ceiling and global `Off` are hard limits; generic `log!` calls keep their global threshold. Reboot restores inheritance, and early boot uses upstream global filtering until the catalog is ready.
 
 `log_enabled!` retains its global-query contract; checking a particular Debug site requires a separate site gate. The third party `log` crate keeps global filtering initially, and its macros cannot be guaranteed to pass through a first party gate before argument evaluation. Global level changes must coordinate with site policy to keep OSTD and third party `log` levels synchronized.
 
@@ -185,7 +185,7 @@ Compatibility here means borrowing Linux's entry path and some command conventio
 | Aspect | Linux | Asterinas proposal |
 |---|---|---|
 | Sites and output | `pr_debug()`, `dev_dbg()`, etc. emit `_ddebug` descriptors; enabled output goes to printk | First party OSTD Debug macros emit descriptors; output uses the existing logger; third party `log` keeps global filtering |
-| Catalog | `__dyndbg` contains module, function, file, line, format, and flags/class; includes never-run sites and loadable modules | Static catalog initially records Rust module path, file, line, level, and policy; function, class, and dynamic modules are later work |
+| Catalog | `__dyndbg` contains module, function, file, line, format, and flags/class; includes never-run sites and loadable modules | Static catalog initially records Rust module path, file, line, and policy; function, class, and dynamic modules are later work |
 | Paths | procfs control file, plus a debugfs alias when mounted | procfs first; debugfs may later point at the same backend |
 | Queries | Selectors are ANDed; `*`/`?`, ranges, empty selectors, and batches are supported | One command and one selector initially; extensions need explicit versioning |
 | State | `+p`/`-p` set/clear the print bit, `=p` assigns only print, `=_` clears flags | `+p`/`-p` force on/off; `inherit` restores inheritance; Linux `=_` is not accepted |
@@ -216,7 +216,7 @@ Do not claim “zero overhead” without measurements.
 ### Acceptance criteria
 
 1. Enumerate never-run sites within one boot and select by file, line, and module. At `loglevel=info`, only chosen Debug sites emit; defaults remain compatible.
-2. Disabled sites do not evaluate side-effecting arguments. Cover `debug!`, direct `log!(Level::Debug, ...)`, Debug passed through a compile time constant, non-Debug macros, macro hygiene, implicit format captures, generics/inlining/LTO, early boot, and bridge behavior.
+2. Disabled sites do not evaluate side-effecting arguments. Verify the site gate for `debug!` and the global gate for direct `log!(Level::Debug, ...)`, constant level expressions, and other level macros. Also cover macro hygiene, implicit format captures, generics/inlining/LTO, early boot, and bridge behavior.
 3. Concurrent SMP logging and repeated configuration do not deadlock. Invalid commands and failed patches never report false success. Privilege checks and offset reads work.
 4. Measure x86_64 release disassembly, hot path, binary/catalog size, and batch switch latency. The atomic backend has equivalent behavior on other architectures.
 5. Enable native patching only after safety review, and document interface limits and diagnostic examples.

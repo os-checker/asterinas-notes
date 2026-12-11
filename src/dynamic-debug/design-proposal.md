@@ -58,35 +58,34 @@ OSTD 第一方使用从 Emerg 到 Debug 的八级 syslog 严重性。主线尚�
 
 ### 调用点目录
 
-第一阶段让每次 Debug 宏展开生成静态描述符，至少记录完整 Rust module path、源码路径、行号、级别和 gate。目录在启动时即可枚举未执行的站点。站点 ID 只保证本次启动内唯一，可取目录序号；同一 `file:line` 可能因宏展开或不同 crate 碰撞，不可作唯一键，也不应向用户态暴露代码地址。候选扩展字段为 column、prefix 和可提取的原始 format literal。不要把 `format_args!` 或运行时参数存入静态表。
+第一阶段让每次 Debug 宏展开生成静态描述符，至少记录完整 Rust module path、源码路径、行号和 gate。目录在启动时即可枚举未执行的站点。站点 ID 只保证本次启动内唯一，可取目录序号；同一 `file:line` 可能因宏展开或不同 crate 碰撞，不可作唯一键，也不应向用户态暴露代码地址。候选扩展字段为 column、prefix 和可提取的原始 format literal。不要把 `format_args!` 或运行时参数存入静态表。
 
 主线的 `debug!` 只是转发给通用 `log!`；逐点筛选要求改变 Debug 与其他级别的宏展开路径，因为 logger 后端收到记录时，格式参数已经求值：
 
 | 调用形式 | 拟议展开路径 | 兼容要求 |
 |---|---|---|
 | `debug!("value={value}")` | 生成 Debug 站点描述符，在构造 `format_args!` 前检查逐点 gate | 保留既有格式参数和隐式捕获写法；启用条件改为本站点的打印位与编译期上限共同决定 |
-| `log!(Level::Debug, "value={value}")` | 与 `debug!` 进入同一逐点路径，不能绕过目录 | `log!` 的 level 当前须为编译期常量；按常量值而非仅按输入 token 拼写识别 Debug，或明确限制支持的形式并审计全部调用者 |
+| `log!(Level::Debug, "value={value}")` | 使用普通全局过滤，无站点描述符 | 级别参数仍须是编译期常量；需要逐点控制时使用 `debug!` |
 | `info!`、`warn!` 等非 Debug 调用 | 继续使用编译期上限与全局级别，不生成可控制的 Debug 站点 | 不改变其他级别的启用条件与参数求值时机 |
 
 Linux 提供相近的分工：启用 Dynamic Debug 的构建中，`pr_debug()` 展开为描述符、`DYNAMIC_DEBUG_BRANCH()` 和 `__dynamic_pr_debug()`；`pr_info()` 直接展开为 `printk(KERN_INFO ...)`。前者通过 gate 后最终仍调用 `printk`，区别在调用点元数据与进入输出路径前的控制，而非完全独立的输出后端。未启用 Dynamic Debug 时，`pr_debug()` 又会依 `DEBUG` 构建配置退化为普通 `printk(KERN_DEBUG ...)` 或不输出。
 
-上述是宏展开的设计要求，并非主线现有实现。一种可行的实现是在 `log!` 内按编译期 level 值选择 Debug 站点路径与普通全局路径，而不是仅为字面 `Level::Debug` 增加一条 `macro_rules!` 匹配臂；如果这种实现会让非 Debug 调用也产生静态描述符，目录必须只暴露 Debug 站点，并测量额外体积。未来若加入 `class` 或显式函数标签，`debug!` 可能需要额外的元数据参数，例如拟议的 `debug!(class: "fs", "...")`；对应的 `log!(Level::Debug, ...)` 也必须有一致的入口，或明确规定扩展仅能经 `debug!` 使用。Rust 没有稳定的通用 `function_name!`，不能悄悄把 module path 当作函数名。格式表达式仍只在通过 gate 后构造，保证禁用时不求值。链接段还须审计最终 ELF 的对齐、边界、泛型单态化、内联与 LTO：一个逻辑站点若对应多个执行 slot，更新必须覆盖全部。
+站点注册由调用的宏决定。`debug!` 在调用点保留描述符，`log!` 根据编译期上限和全局级别控制输出。未来的 `class` 或显式函数标签也可以由 `debug!` 接收，例如 `debug!(class: "fs", "...")`。Rust 没有稳定的通用 `function_name!`，模块路径继续表示模块。最终 ELF 仍需核对段对齐、边界以及泛型单态化、内联和 LTO 的影响。一个逻辑站点有多个执行槽时，更新必须覆盖全部。
 
 ### 从宏展开到日志输出
 
-下面摘编自 MVP 的 `ostd/src/log/macros.rs`。以 `debug!("sockfd = {sockfd}")` 为例，`debug!` 转发给 `log!`。宏在调用点定义静态对象 `__SITE`，所以即使这条日志一次也没打印过，它仍有一份可枚举的描述符。
+下面摘编自 `ostd/src/log/macros.rs` 的原子 gate 路径。以 `debug!("sockfd = {sockfd}")` 为例，`debug!` 在调用点定义静态对象 `__SITE`，所以即使这条日志一次也没打印过，它仍有一份可枚举的描述符。
 
 ```rust
-const __LEVEL: $crate::log::Level = $level;
 #[used]
 #[unsafe(link_section = ".log_sites")]
 static __SITE: $crate::log::LogSite = $crate::log::LogSite::new(
-    module_path!(), file!(), line!(), __LEVEL,
+    module_path!(), file!(), line!(),
 );
 
 if __SITE.enabled() {
     $crate::log::__write_log_record(&$crate::log::Record::new(
-        __LEVEL, __log_prefix!(), format_args!($($arg)+),
+        $crate::log::Level::Debug, __log_prefix!(), format_args!($($arg)+),
         module_path!(), file!(), line!(),
     ));
 }
@@ -106,7 +105,7 @@ if __SITE.enabled() {
 
 `KEEP` 让链接器保留收集到的输入段，两个符号标出目录的范围。这个段放在可写数据区域，因为每条 `LogSite` 中含有运行时会修改的原子状态。OSTD 的 `sites()` 用边界建立 `&'static [LogSite]`，procfs 只通过这个接口遍历。形成切片之前，需要验证边界对齐、记录连续以及长度计算符合 Rust 的指针和切片安全约束。MVP 的 `site.rs` 使用 `offset_from` 计算长度，正式实现仍需论证链接器边界是否满足该操作的前提。跨 crate 宏展开也需核对 `#[unsafe(link_section)]` 与 kernel 的 `deny(unsafe_code)` 是否兼容。
 
-MVP 在通用 `log!` 内为所有日志级别登记对象，再用 `is_debug()` 筛选目录和配置对象。这样便于验证直接用常量级别调用 `log!` 的场景，但也让其他级别经过站点判断，并可能保留编译期已经禁止输出的描述符。正式实现要按照上面的宏兼容要求验证非 Debug 路径和最终 ELF 目录。
+目录中的每个 `LogSite` 都来自 `debug!`。procfs 可以直接遍历和匹配这些站点，描述符也无需保存级别字段。
 
 ### 控制接口
 
@@ -163,7 +162,7 @@ printf '%s\n' 'file accept.rs -p' > "$control"
 
 如果初始没有其他标志，第一次写入后会显示 `=p`，第二次写入后显示 `=_`。若已有其他标志，`-p` 会保留它们。目录里有同名文件时，可以使用完整源码路径。
 
-上限按**整个 `write()`** 的字节数计算，最多 4095 字节，包含分隔符和空白。超过上限返回 `E2BIG`，整批都不执行。空写入返回 0。写入偏移不参与解析，每次写入独立处理，不缓存跨写入的半条命令。除文件权限外，内核要求写入者在初始用户命名空间具有 `SYS_ADMIN`。非 Debug 日志、`log_enabled!()` 和第三方 `log` bridge 仍使用全局级别。因此只启用 `accept.rs` 时，`log_enabled!(Level::Debug)` 仍可能返回 false，它回答的是全局查询。
+上限按**整个 `write()`** 的字节数计算，最多 4095 字节，包含分隔符和空白。超过上限返回 `E2BIG`，整批都不执行。空写入返回 0。写入偏移不参与解析，每次写入独立处理，不缓存跨写入的半条命令。除文件权限外，内核要求写入者在初始用户命名空间具有 `SYS_ADMIN`。通用 `log!`、`log_enabled!()` 和第三方 `log` bridge 仍使用全局级别。因此只启用 `accept.rs` 时，`log_enabled!(Level::Debug)` 仍可能返回 false，它回答的是全局查询。
 
 #### 按顺序处理一次写入
 
@@ -184,12 +183,7 @@ Ok(())
 OSTD 在同一把配置锁下处理这次写入和全局级别变更。验证通过后，用 `site.flags().difference(clear) | set` 计算各站点的新标志，再写入 `AtomicU8`。宏执行时，`LogSite::enabled()` 的核心判断如下。
 
 ```rust
-STATIC_MAX_LEVEL.is_enabled(self.level)
-    && if self.is_debug() {
-        self.flags().contains(DebugFlags::PRINT)
-    } else {
-        max_level().is_enabled(self.level)
-    }
+STATIC_MAX_LEVEL.is_enabled(Level::Debug) && self.flags().contains(DebugFlags::PRINT)
 ```
 
 对编译期已知的 Debug 调用，热路径读取本站点的标志并判断 `p` 位，无需再读取全局级别。切换到静态分支后，配置路径比较每个站点更新前后的 `p` 位，只为打印状态改变的站点生成 NOP 或跳转补丁。仅改变格式标志时，无需改写指令。
@@ -254,7 +248,7 @@ if STATIC_MAX_LEVEL.is_enabled(Level::Debug) && SITE.branch().is_enabled_unlikel
 | 方面 | Linux | Asterinas 提案 |
 |---|---|---|
 | 调用点与输出 | `pr_debug()`、`dev_dbg()` 等生成 `_ddebug`，启用后进入 printk | 第一方 OSTD Debug 宏生成描述符，输出仍走现有 logger；第三方 `log` 保持全局过滤 |
-| 目录 | `__dyndbg` 含模块、函数、文件、行、格式串和 flags/class，支持未执行点与可加载模块 | 静态表先记录 Rust module path、文件、行、级别和开关；函数、class、动态模块不在首期 |
+| 目录 | `__dyndbg` 含模块、函数、文件、行、格式串和 flags/class，支持未执行点与可加载模块 | 静态表先记录 Rust module path、文件、行和开关；函数、class、动态模块不在首期 |
 | 路径 | procfs 控制文件；挂载 debugfs 时另有 debugfs 别名 | 首期提供 procfs；debugfs 可后续映射同一后端 |
 | 查询 | selector 取交集，支持 `*`/`?`、范围、空 selector 和多条命令 | 每次写入可包含多条命令，每条命令含一个 selector |
 | 状态 | `+p`/`-p` 设置/清除 print 位，`=p` 赋值为仅 print，`=_` 清空 flags | 同样支持 `+`、`-`、`=`。首版仅 `p` 影响输出 |
@@ -287,7 +281,7 @@ Linux 脚本即使只用 procfs 与 `module/file/line +p/-p`，也必须检查 R
 MVP 的 procfs 回归用例通过读取目录和重新读取指定偏移，检查目录能否列举站点。同文件的内核单元测试覆盖批量顺序、继续执行、最后错误、零匹配和 4095 字节边界。procfs C 用例用 `+`、`-` 和 `=` 检查标志的添加、清除和整体替换，用 `=_` 验证整组清空。非法标志、非法选择器、超长命令和无权限写入走拒绝路径。验证输出路径还需要实际触发选中的站点，观察日志与参数求值。
 
 1. 同一 boot 内可枚举未执行站点，并按文件、行、模块精确启停；`loglevel=info` 时只有选中的 Debug 点输出，默认行为保持兼容。
-2. 关闭点不求值有副作用的参数；覆盖 `debug!`、直接 `log!(Level::Debug, ...)`、通过编译期常量指定 Debug、非 Debug 宏、宏卫生、隐式格式捕获、泛型/内联/LTO、早期启动及 bridge 语义。
+2. 关闭点不求值有副作用的参数；验证 `debug!` 的站点 gate，以及直接 `log!(Level::Debug, ...)`、以编译期常量指定级别和其他级别宏的全局 gate，并覆盖宏卫生、隐式格式捕获、泛型/内联/LTO、早期启动及 bridge 语义。
 3. SMP 并发日志与重复配置不死锁；错误命令和失败 patch 不报告虚假成功；权限与偏移读取正确。
 4. 测量 x86_64 release 反汇编、热路径、二进制/目录体积及批量切换延迟；其他架构原子后端功能一致。
 5. 原生改码通过安全评审后才启用；文档说明接口、限制及典型诊断操作。
