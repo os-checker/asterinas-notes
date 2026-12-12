@@ -24,14 +24,14 @@ grep -F 'chdir.rs:' "$control"
 下面是按该版本源码示意的目录。每行依次列出站点编号、文件和行号、Rust 模块路径及当前标志。
 
 ```text
-41 kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
-42 kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
+122 /asterinas/kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
+121 /asterinas/kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
 ```
 
 第 15 行记录 `chdir` 的路径，第 30 行记录 `fchdir` 的文件描述符。两者都处于关闭状态（`=_`）。只打开第 30 行即可。
 
 ```sh
-site='file kernel/core/src/syscall/chdir.rs line 30'
+site='file chdir.rs line 30'
 echo "$site +p" > "$control"
 # 复现问题，在已有内核日志中查看 raw_fd。
 echo "$site -p" > "$control"
@@ -155,13 +155,15 @@ if SITE.flags.load(Ordering::Relaxed) & PRINT != 0 {
 
 其他架构可继续使用原子版本。具体指令布局及同步协议见[运行期代码修改附录][runtime-patching]。
 
-原型在同一 Asterinas 内核中连续经过 32 个关闭站点时，静态分支组耗时约为原子组的 19.4%。单站点微基准和完整 `fchdir` 路径均未观察到加速。是否扩大覆盖范围，还要结合典型负载、内核体积和批量切换延迟评估。详见[实验记录][implementation]。
+在单 vCPU 内核中连续经过 32 个关闭站点时，静态分支组的耗时在此前实验和此次复测中分别为原子组的 19.4% 和 24.1%。单站点微基准和完整 `fchdir` 路径均未观察到加速。
+
+配置时的代价也需要考虑。双 vCPU 下，开启一个静态分支的控制文件写入耗时约为原子组的 7.3 倍。一次开启 32 个静态分支只比开启一个多花约 13%，因为它们可以共用一次 CPU 同步。扩大覆盖范围前还需评估实际负载和内核体积。详见[实验记录][implementation]。
 
 ## 与 Linux 和现有原型的差异
 
 Linux 的 `_ddebug` 描述符和静态分支提供了机制上的参考。首期沿用控制路径、条件取交集、按序执行和标志操作。目录列格式、Rust 模块路径及权限约束需要脚本适配。函数、格式串、class、行号范围、一般 glob 和附加输出标志暂不支持。详见 [Linux 接口对照][linux-dyndbg]。
 
-本地原型已验证部分机制。按本文设计推进时，有以下差异需要处理。
+下表以 `db0a09896` 为对照。后续本地原型已实现前四项变更，静态分支仍使用专用实验路径。
 
 | 原型 `db0a09896` | 提议的变更 |
 |---|---|
