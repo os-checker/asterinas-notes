@@ -1,6 +1,6 @@
 # Asterinas Dynamic Debug 实现与验证
 
-本文记录 [设计提案][proposal] 在 Asterinas `dynamic-debug` 分支上的原型。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
+本文记录 [设计提案][proposal] 在 Asterinas [`3f04acf62`][revision] 上的原型。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
 
 ## 注册范围与日志路径
 
@@ -137,7 +137,7 @@ docker exec kernel-dev bash -lc '
 
 ### 组合选择器版本的定向验证
 
-在 `db0a09896` 基础上修改原型后，使用 `kernel-dev` 的 x86_64 release 构建验证了以下行为。
+在 [`3f04acf62`][revision] 中，使用 `kernel-dev` 的 x86_64 release 构建验证了以下行为。
 
 - **编译期裁剪。** 临时将 `STATIC_MAX_LEVEL` 设为 Info，OSDK 报告 `no sites`。ELF 中 `.log_sites` 和 `.code_patch_branches` 的起止符号分别重合。恢复 Debug 上限并撤除实验补丁后，OSDK 验证了两个改码槽。
 - **控制接口。** 普通双 vCPU 内核通过 7 组 procfs 回归，共 33 项断言。执行 `file chdir.rs line 30 +p` 后第 15 行保持关闭，第 30 行打印 `raw_fd = 98761`。随后用 `line 30 file chdir.rs -p` 关闭，第二次调用没有打印 `raw_fd = 98762`。
@@ -495,3 +495,4 @@ done
 [switch-data]: implementation/switch-samples.csv
 [gate-patch]: implementation/kernel-gate-bench.patch
 [gate-recheck]: implementation/gate-recheck.csv
+[revision]: https://github.com/os-checker/asterinas/commit/3f04acf62620b1188aa0ba4f29fccdd6af9e0b1d

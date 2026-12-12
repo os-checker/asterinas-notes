@@ -1,290 +1,203 @@
 # Asterinas Dynamic Debug Design Proposal
 
-- Status: design proposal under discussion
-- Design baseline: local Asterinas `main` (`82be03a4d`)
-- Prototype: local `dynamic-debug` branch (per-site flags work based on `3e4de2230`)
-- Related issues: [#2941] and [#4122]
-- Implementation plan: [roadmap][roadmap]
-- 中文版：[design-proposal.md][chinese]
+This proposal lets developers enable a single `debug!` call through `/proc/dynamic_debug/control`, reproduce a problem, and turn the call off again without rebooting. We propose starting with an atomic switch and evaluating the static branches proposed in [#4122] to reduce the cost of disabled calls.
 
-## Summary
+The baseline is Asterinas [`82be03a4d`][baseline]. The [prototype][prototype] implements the control semantics below and experiments with static branches at two x86_64 sites. Two questions for reviewers are how per-site switches should interact with the global log level and how Linux selectors should map to Rust.
 
-Dynamic Debug lets Asterinas enable or disable Debug logging at individual call sites at runtime. The first stage establishes a static catalog and an atomic gate. Once the general runtime patching mechanism in [#4122] has landed and passed safety review, x86_64 can use static branches. Both stages share the catalog, selectors, and flag operations, so they can be compared under the same workload. The design is open for maintainer discussion.
+## Investigating a failed fchdir
 
-## Background
-
-When investigating a failed `accept`, a developer may need only a few Debug messages from `accept.rs`. Enabling Debug globally can bury those messages in logs from unrelated code paths. Dynamic Debug lets the developer enable selected `debug!` call sites while reproducing the problem and disable them afterward. The setting applies to a source call site. Any process that reaches an enabled site can trigger its log.
-
-## Goals and scope
-
-- **Logging layer.** OSTD registers `debug!` sites and controls emission per site. Start with atomic gates, then evaluate x86_64 static branches.
-- **Interface layer.** `/proc/dynamic_debug/control` lists sites and allows users to enable or disable them by module, file, or line number, or update all sites at once.
-
-## Design overview
-
-OSTD owns the site catalog, site state, and logging path. The kernel's procfs and VFS layers receive commands, resolve selectors against the OSTD catalog, and submit flag updates. The first stage provides these semantics with atomic state. Static branches use the same catalog and commands, with separate safety and performance validation. The [roadmap] tracks the implementation stages.
-
-### Logging layer
-
-#### Site state
-
-Each `debug!` expansion registers a `LogSite` with the Rust module path, source file, line number, and state. The state stores `DebugFlags`, which include the print bit and flags for additional information. The linker retains `.log_sites`, and OSTD builds the catalog from its section boundaries, so a site can be listed before it runs. Catalog IDs are valid for one boot. Multiple sites can share a `file:line` pair. The interface exposes source locations and flags, while code addresses stay inside OSTD. Validate section alignment, record layout, and the effects of monomorphization, inlining, and LTO on sites and execution slots in the final ELF.
-
-#### Printing rules
-
-Suppose the global log level is Info and a developer enables Debug logging in `accept.rs`. The gate belongs at the call site because formatting arguments have already been evaluated by the time a logger receives a `Record`. An enabled site constructs `format_args!` and a `Record`, then sends it to the existing logger. A disabled call such as `debug!("peer = {:?}", inspect_peer())` skips `inspect_peer()`.
-
-The first stage supports flags that control log content. The `p` flag controls record generation. At an enabled site, `m`, `f`, `l`, `t`, and `s` request the module name, function name, source line, thread ID, and source file name, respectively. The `d` flag requests a stack trace. Module, file, and line come from the call site. The thread ID and stack trace are collected when generating the record. Function names need explicit metadata or compile-time extraction. The module path is displayed as the module name. Collect additional information only after the site gate passes.
-
-Generic `log!` continues to check `STATIC_MAX_LEVEL` and the runtime global level before formatting. This includes direct calls with `Level::Debug` and wrappers such as `info!` and `warn!`. Only `debug!` registers controllable sites. `log_enabled!()` reports the global filter, which also governs the third-party `log` bridge.
-
-#### Site switches and the global log level
-
-An independent build-time configuration determines whether a `debug!` call is registered. Registered sites are disabled by default. At runtime, each site's `p` bit controls whether it generates a record. A registered site can be enabled with `+p` even if `STATIC_MAX_LEVEL=Info`. Changing the global level for ordinary logs leaves these sites alone.
-
-A selector limits the command to matching sites. Omitting it matches every registered site.
-
-```sh
-# Enable all registered Debug sites.
-echo "+p" > /proc/dynamic_debug/control
-
-# Disable all registered Debug sites.
-echo "-p" > /proc/dynamic_debug/control
-```
-
-Batch and per-site commands update the same state in execution order, following Linux Dynamic Debug's site controls and selector-free commands. [Linux Dynamic Debug documentation](https://docs.kernel.org/admin-guide/dynamic-debug-howto.html)
-
-#### Atomic state in the first stage
-
-An `AtomicU8` stores each site's flags. The hot path loads the site's byte and checks `p`. Dynamic Debug commands update this bit. Catalog reads and the call-site gate use the same field.
+Suppose `fchdir` fails on Asterinas NixOS. We want to check which file descriptor the application passed. In `kernel/core/src/syscall/chdir.rs`, the kernel already logs that value before looking up the file.
 
 ```rust
-// LogSite accessors. Site registration is omitted.
-pub fn flags(&self) -> DebugFlags {
-    DebugFlags::from_bits_truncate(self.state.load(Ordering::Relaxed))
-}
-
-pub fn enabled(&self) -> bool {
-    self.flags().contains(DebugFlags::PRINT)
-}
-
-// The logging path expanded by debug! at the call site.
-if __LOG_SITE.enabled() {
-    write_record(/* Construct arguments and read the requested flags here. */);
-}
+debug!("raw_fd = {}", raw_fd);
 ```
 
-Configuration writers share a lock, serializing each command's batch of updates against other Dynamic Debug commands. The macro's hot path reads only the atomic state. Concurrent loggers may see old state at some sites and new state at others during a batch. A record that passed the gate may still be emitted after the site is disabled. Data access and the logger must satisfy the calling context's constraints. This stage requires no instruction patching or CPU rendezvous and establishes a baseline for controls, cross-architecture behavior, and performance.
+In the baseline, `debug!` delegates to `log!(Level::Debug, ...)`. All calls share one runtime log level. Raising it from Info to Debug also turns on syscall logs from systemd and other background processes, burying the message we need. [#2941] describes this problem. Filtering the output with `grep` still leaves the kernel paying to evaluate arguments, format messages, and emit those logs.
 
-#### Static branches and the [#4122] interface
-
-Static branches move the decision from each execution of a site to the configuration update. On x86_64, a disabled site executes a five-byte NOP. Enabling it replaces the slot with a JMP to the compiler-declared logging path. The macro constructs logging arguments after the branch permits emission. Verify the instruction layout and metadata in the final ELF.
-
-[#4122] proposes a general OSTD code-patching facility. Dynamic Debug owns the catalog, selectors, flags, and enablement policy. The general facility owns instruction patching and CPU synchronization. Each logical site has its own static key. If inlining or monomorphization produces multiple slots for a key, the update must cover them all.
-
-The following example uses the proposed interface. Each expansion declares an initially disabled key and associates that key's patch constructors with its `LogSite`. Site registration and record construction are omitted.
-
-```rust
-// Inside debug!.
-ostd::define_static_branch! {
-    static RX_DEBUG = false;
-}
-if RX_DEBUG.is_enabled_unlikely() {
-    write_record(/* Construct arguments and read the requested flags here. */);
-}
-
-// Configuration path for a command that enables RX and other sites.
-let patches = [
-    RX_DEBUG.set_enabled_patch(),
-    // Add set_enabled_patch() for each other selected key.
-];
-ostd::code_patch::apply_patches(patches)?;
-// On success, publish the PRINT bits exposed by the catalog.
-```
-
-The atomic version checks `flags().contains(DebugFlags::PRINT)`. The static-branch version uses `is_enabled_unlikely()` to emit a slot that falls through when disabled. A `-p` command uses `set_disabled_patch()` and the same submission path. The `LogSite` still serves catalog reads and configuration and provides the additional output flags.
-
-A command can affect several keys.
-
-1. Compute each selected site's old and new `p` values. Prepare patches only for native sites whose print bit changes. A formatting-only update leaves the instructions in place.
-2. Under the configuration lock, submit the native patches as one batch through the safe [#4122] interface. A selector-free command uses the same path. This allows a single CPU rendezvous for the batch.
-3. Publish the catalog state after patching succeeds. If the patcher can partially apply a batch, roll it back or resynchronize the catalog and branches before accepting another update.
-
-The final implementation will follow the API that lands in [#4122]. The prototype's five-byte slots and temporary module allowlist provide a way to validate the approach. In the proposed integration, OSTD owns the safety boundary and the kernel submits site updates. See the [runtime patching appendix][runtime-patching] and the [prototype's ELF and patching walkthrough](implementation.md).
-
-#### Safety boundaries of the two backends
-
-The atomic backend updates data, so concurrent readers can see the old or new value. The static-branch backend updates executable instructions. Other CPUs may fetch them or enter the site from an exception path even while configuration writers hold a mutex. The native backend requires validation at two levels.
-
-| Level | Requirements for static branches |
-|---|---|
-| OSTD patcher | Check slots, instruction boundaries, targets, overlap, and existing instruction bytes. Handle code-page permissions, instruction visibility, and synchronization of online CPUs as required by the architecture. Keep unsafe code and code-page writes inside OSTD. |
-| Dynamic Debug call sites | Audit reachability from ordinary IRQs, NMIs, machine checks, panic paths, and patcher callbacks. With an IPI rendezvous, sites that can still run during patching retain the atomic backend. Patch and rendezvous paths must avoid recursive logging and waits on locks held by parked CPUs. |
-
-Linux x86 text patching provides a reference for the synchronization protocol. Before expanding native coverage, audit which exception contexts can reach patched sites under the [#4122] implementation.
-
-#### Performance validation
-
-Across 32 consecutive disabled sites, static branches took about **one fifth** of the atomic backend's time. The median paired ratio was 19.5% in the host userspace microbenchmark and 19.42% with real `debug!` sites in one Asterinas kernel. Disassembly showed consecutive five-byte NOPs for the static-branch group and a flag load, bit test, and conditional branch at each atomic site.
-
-The single-site microbenchmark and end-to-end `fchdir` comparison showed no speedup. The former visits one site per loop iteration. The latter also measures syscall entry and exit and file descriptor handling. Throughput and latency on representative workloads and the cost of batch patching still need measurement. See the [implementation and validation notes](implementation.md) for the method, disassembly, and raw samples.
-
-### Interface layer
-
-#### Reading and writing the control file
-
-The first stage exposes the catalog and write interface through `/proc/dynamic_debug/control`. It uses Linux Dynamic Debug's procfs path and common command syntax, with Asterinas Rust site information in the listing. A future debugfs alias can use the same backend.
-
-Reads render the current catalog and flags, including sites that have never run. The file supports offset reads and EOF. The proposed row format is shown below. Site IDs and paths depend on the build.
-
-```text
-# id file:line module flags
-42 kernel/core/src/syscall/accept.rs:19 aster_core::syscall::accept =_
-```
-
-Writes submit commands. The kernel finds matching sites and updates their flags. The listing shows the complete flag set, for example `=p` for the print bit alone and `=_` for an empty set. The file presents site state. Command history and log records are outside this interface.
-
-#### Command format, selectors, and flags
-
-A command contains one flag operation and at most one selector, with fields separated by ASCII whitespace.
-
-```text
-[<selector> <value>] <+|-|=><flags>
-```
-
-One write can contain multiple commands separated by newlines or semicolons (`;`). Both whole-line comments starting with `#` and trailing comments after whitespace are supported. The parser splits the input first, then ignores a field beginning with `#` and any text through the end of that command segment.
-
-```text
-# Enable receive-path sites and disable sites in accept.rs.
-module aster_core::net::* +p; file accept.rs -p
-line 1603 +p  # Also enable the sites on line 1603.
-```
-
-| Selector | First-stage support | Possible extensions |
-|---|---|---|
-| `module` | Exact Rust module path or prefix matching with a trailing `*`, such as `module aster_core::fs::* +p` | General globs. The mapping between crates, Rust modules, and components needs its own definition. |
-| `file` | Exact source path or basename. A trailing `*` can match a source path prefix. | Linux's general glob rules and function or line suffixes. |
-| `line` | One decimal line number, such as `line 1603 -p` | Closed and open-ended ranges. |
-| `func`, `format`, `class` | Deferred | Function metadata, extractable static format strings, and a class mapping, respectively. |
-
-Omitting the selector matches all sites. Combining selectors by intersection and using general globs are future extensions. See the compatibility section below and the [Linux reference][linux-dyndbg].
-
-| Operation | Effect on matching sites |
-|---|---|
-| `+flags` | Add the specified bits. Applying `+p` to `=m` gives `=pm`. |
-| `-flags` | Remove the specified bits. Applying `-p` to `=pm` gives `=m`. |
-| `=flags` | Replace the entire set. Use `=p` for the print bit alone or `=_` to clear all bits. |
-
-The site flags are defined in `ostd/src/log/site.rs`. Prototype commentary is omitted here.
-
-```rust
-bitflags! {
-    /// Dynamic Debug flags stored at a log site.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct DebugFlags: u8 {
-        /// Prints the message.
-        const PRINT = 1 << 0;
-        /// Requests the module name.
-        const MODULE = 1 << 1;
-        /// Requests the function name.
-        const FUNCTION = 1 << 2;
-        /// Requests the source line.
-        const LINE = 1 << 3;
-        /// Requests the thread ID.
-        const THREAD = 1 << 4;
-        /// Requests the source filename.
-        const SOURCE = 1 << 5;
-        /// Requests a stack trace.
-        const STACK = 1 << 6;
-    }
-}
-```
+We want to keep the global level at Info. First, list the `debug!` calls in this file. We call each such source location a **site**.
 
 ```sh
 control=/proc/dynamic_debug/control
-grep -F 'accept.rs:' "$control"
-printf '%s\n' 'file accept.rs +p' > "$control"
-# After reproducing the issue, clear only the print bit on those sites.
-printf '%s\n' 'file accept.rs -p' > "$control"
+grep -F 'chdir.rs:' "$control"
 ```
 
-Commands update matching sites directly. If a module command enables a group and a file command later disables some of those sites, repeating the module command enables them again. Each site stores the resulting flags without a separate module policy.
-
-#### Parsing, errors, and multiline writes
-
-Each `write()` is a complete input. The kernel checks file permissions and `SYS_ADMIN` in the initial user namespace, checks the length, and copies the entire input before processing it. The parser ignores the file offset and handles each write independently. The limit is 4095 bytes per write, including separators and whitespace.
-
-| Case | First-stage result |
-|---|---|
-| Empty write | Return 0. |
-| All commands succeed | Return the number of bytes written. A valid selector that matches no sites succeeds. |
-| Missing capability or write permission | Missing `SYS_ADMIN` returns `EPERM`. VFS reports file permission errors. Skip the entire batch. |
-| Input exceeds 4095 bytes or copying fails | Return `E2BIG` for an oversized input or `EFAULT` for a user-memory fault. Skip the entire batch. |
-| Invalid command | Invalid UTF-8, missing or extra fields, unknown selectors, invalid line numbers, invalid operations, and unknown flags return `EINVAL`. Record the error and continue with the next command. |
-
-The parser splits on newlines or semicolons and processes each segment in order. It skips empty and comment-only segments. OSTD serializes the site updates for each valid command. Other writers may update configuration between two commands in the same write.
-
-For example, a single write can contain these three lines.
+Each row shows a site ID, file and line, Rust module path, and current flags. Here are the two entries for this build.
 
 ```text
-module aster_core::syscall::* +p
-typo x +p # This fails.
-file accept.rs -p # This still runs.
+122 /asterinas/kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
+121 /asterinas/kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
 ```
 
-The first line enables matching module sites, the second fails with `EINVAL`, and the third disables matching sites in `accept.rs`. The write returns the error from the **last failed command**. Successful commands' changes remain in effect. This matches Linux's ordered command processing. The logging layer's batch patch protocol handles consistency within a single static-branch update.
+Line 15 logs the pathname passed to `chdir`. Line 30 logs the file descriptor passed to `fchdir`. Both are disabled (`=_`). Enable just line 30.
 
-## Linux compatibility and differences
+```sh
+site='file chdir.rs line 30'
+echo "$site +p" > "$control"
+# Reproduce the problem and look for raw_fd in the kernel log.
+echo "$site -p" > "$control"
+```
 
-Asterinas follows Linux's site-control semantics. A write can contain multiple commands that execute in order. A selector limits the sites matched, and omitting it selects all sites. The `+`, `-`, and `=` operations add, remove, and replace flags. The site's `p` bit controls record generation independently of the global log level. [Linux Dynamic Debug reference][linux-dyndbg]
+Between the two writes, any process reaching line 30 triggers the message. Line 15 stays disabled. The control file reports site state. Messages go to the existing logger.
 
-The first stage supports `module`, `file`, and single-line `line` selectors. Linux scripts that depend on combined selectors, complex globs, line ranges, function selectors, or classes need adaptation. Check Rust paths, catalog columns, permissions, and the output format of additional flags when porting scripts.
+## How a site works
 
-| Aspect | Linux | Asterinas proposal |
+The build determines which sites exist. At runtime, the kernel can change their switches repeatedly through a shared catalog.
+
+| When | What happens | Example at line 30 |
 |---|---|---|
-| Call sites and output | `pr_debug()`, `dev_dbg()`, and related helpers emit `_ddebug` descriptors and call printk when enabled. | First-party OSTD `debug!` emits site descriptors and uses the existing logger. The third-party `log` bridge retains global filtering. |
-| Catalog | `__dyndbg` contains module, function, file, line, format, and flags/class information, including sites in loadable modules. | The initial listing contains Rust module paths, files, lines, and flags. Function and class columns and dynamic module catalogs are deferred. |
-| Control path | A procfs control file and a debugfs alias when debugfs is enabled and mounted. | Procfs in the first stage. A debugfs alias may later use the same backend. |
-| Hot path | Static keys with jump labels, otherwise a flag check. | Atomic gate first, with x86_64 static branches after [#4122] lands and passes validation. |
+| Compilation and linking | The macro emits a descriptor and the linker collects descriptors into a catalog | The site is visible before the first call to `fchdir` |
+| A control file write | The kernel matches sites and asks OSTD to update them | `+p` changes the flags from `=_` to `=p` |
+| Execution reaches the call | The site checks its switch before constructing a record | `sys_fchdir` logs `raw_fd` without matching a path or line number again |
 
-## Alternatives
+Configuration and logging can run concurrently. Matching strings at configuration time leaves one switch check on the syscall path. Static branches can move that decision to configuration time as well, with the same user interface.
 
-| Option | Trade-off |
+## Control interface
+
+### Selecting sites
+
+We adopt the procfs path and common command forms from [Linux Dynamic Debug][linux-dyndbg]. Asterinas already has procfs, so the interface can ship independently of debugfs. A future debugfs alias should share the catalog and command handler.
+
+```text
+command  := { selector } action
+selector := "module" pattern | "file" pattern | "line" number
+action   := "+p" | "-p" | "=p" | "=_"
+number   := [0-9]+
+```
+
+Each command ends with one action. A `pattern` is one nonempty field. There is no quoting or escaping. Selectors can appear in any order, at most once per kind, and all must match. Selecting `file chdir.rs` alone picks both sites. Selecting `line 30` alone can pick sites in other files. Combining them lets us narrow the selection. Omitting all selectors applies the action to every site.
+
+| Selector | Matching rule |
 |---|---|
-| Filter in the logger backend | Simple, but formatting arguments have already been evaluated, and transient records cannot enumerate sites that have never run. |
-| Per-site atomic state | Portable and straightforward to validate. The disabled path still performs an atomic load and branch. This is the first-stage implementation. |
-| Static branches | Move work to configuration changes and address the performance goal in [#2941]. Depend on the safety of [#4122]. |
-| Compile-time switches | Control which sites are included in Dynamic Debug. Runtime per-site control requires site state. |
+| `module aster_core::syscall::*` | Match the full Rust path from `module_path!()` exactly, or by prefix with a trailing `*` |
+| `file chdir.rs` | Match either the basename or the full path in the catalog exactly. A trailing `*` matches a prefix of the full path |
+| `line 30` | Match a decimal line number from 1 to 4294967295. Signs and ranges are invalid |
 
-## Validation and staged rollout
+We keep the Linux keyword `module` and use Rust module paths as values. The compiler provides the path at each call, and it distinguishes modules within a crate. Selecting a component would require a mapping from source files to components. A module path alone cannot identify a function, as the two functions in our example illustrate.
 
-The [roadmap] tracks individual tasks. Each stage has its own acceptance criteria.
+Only the final `*` has wildcard meaning. For example, `file chdir.rs` matches a basename, while `file chdir*` only matches full paths starting with `chdir`. Use the full path in the catalog to distinguish files with the same name.
 
-1. **Atomic backend.** Validate the static catalog, gate, control semantics, permissions, and concurrency. Establish the performance baseline.
-2. **General patcher.** Complete the independent runtime patch safety review in [#4122].
-3. **Static branches.** Replace the x86_64 gate, then compare disabled-path performance, code and catalog size, batch update latency, and exception-context safety on the same workloads.
+IDs are valid for one boot. Source locations can change between builds, so scripts should check the catalog first. If several sites share a location, the command updates every matching site.
 
-Performance claims should reflect measured results.
+### Site switches and the global log level
 
-## Open questions
+Initially the only flag is `p` for printing. `+p` sets it and `-p` clears it. The replacement actions `=p` and `=_` set the entire flag set to print only and empty, respectively. Commands update state directly. The kernel saves no matching rules. If we enable a module, disable line 15, and enable the module again, line 15 is enabled again.
 
-- Should Asterinas provide the optional debugfs control-file alias at `/sys/kernel/debug/dynamic_debug/control`?
-  - Linux debugfs is optional. Production systems may disable it or leave it unmounted. The proposal uses `/proc/dynamic_debug/control` as the regular interface. A debugfs alias could reuse the backend if needed.
-- Should the atomic backend land first, followed by the static branch integration with [#4122]?
-- Should further alignment of `log_enabled!()` and the third-party bridge be part of the next stage?
+We propose retaining compile-time elimination and the boot-time log selection while allowing independent changes at runtime.
 
-## References
+| Condition or operation | Effect on `debug!` |
+|---|---|
+| `STATIC_MAX_LEVEL` excludes Debug | The build removes the call and its descriptor. Runtime configuration cannot restore it |
+| Boot with Debug enabled | All registered sites start enabled, preserving boot-time debugging |
+| Boot at Info or another lower non-Off level | Sites start disabled. Use `+p` to enable selected sites |
+| Switch between non-Off levels at runtime | Preserve each print bit. `+p` works at Info and `-p` works at Debug |
+| Boot at or switch to Off | Clear all sites. Attempts to enable matching sites return `EPERM`. Leaving Off keeps sites disabled until explicitly enabled |
 
-- [#2941] describes target logs being lost amid globally enabled Debug output and asks how to divide responsibilities between OSTD and the kernel and map Linux selectors to Rust. The issue is closed and serves as background for this proposal.
-- [#4122] proposes startup and runtime instruction patching for OSTD/x86. This design depends on a future implementation that passes safety review.
-- The [roadmap] tracks implementation stages. The [Linux reference][linux-dyndbg] and [debugfs appendix][debugfs] provide control-interface background. The [runtime patching appendix][runtime-patching] walks through a static branch in Linux and the Asterinas proposal.
-- Prototype code on the local `dynamic-debug` branch includes `ostd/src/log/{macros,site}.rs`, `osdk/src/base_crate/x86_64.ld.template`, and `kernel/core/src/fs/fs_impls/procfs/dynamic_debug.rs`. The focused C regression is in `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`.
-- Source references include Asterinas `main` at `ostd/src/log/{macros,logger,bridge}.rs` and `kernel/core/comps/logger`, and Linux at `include/linux/dynamic_debug.h`, `lib/dynamic_debug.c`, and `Documentation/admin-guide/dynamic-debug-howto.rst`.
+Changing the verbosity of ordinary logs preserves an ongoing investigation. The trade-off is that calling `set_max_level(Debug)` at runtime no longer enables every `debug!` site. Write `+p` with no selectors to do that. Clearing the switches on Off keeps logging silent without an extra global load at each site.
+
+Generic `log!` calls, including explicit `Level::Debug` calls, other level macros, and the third-party `log` bridge still use global filtering. `log_enabled!(Level::Debug)` also queries the global filters. Wrapping our example in that check would suppress the selected site at Info.
+
+### Parsing and error handling
+
+The control file has mode `0644` and supports reads by offset through EOF. Writing also requires `SYS_ADMIN` in the initial user namespace. Each `write()` is independent. The handler ignores the write offset and never joins fragments across writes.
+
+1. **Check the entire input.** VFS permission failures return the corresponding error. Missing capability returns `EPERM`. The limit is 4095 bytes including whitespace, comments, and separators. Oversize writes return `E2BIG` and faults while copying user memory return `EFAULT`. These errors occur before any command runs. An empty write returns 0.
+2. **Split commands.** Split on newlines and semicolons first. Skip empty fragments and fragments whose first non-whitespace byte is `#`. Remaining fragments must be valid UTF-8. Split fields on ASCII whitespace and ignore everything from the first field beginning with `#` to the end of that fragment. Thus `+p # note; -p` executes two commands, while `+p#note` is an invalid action.
+3. **Execute in order.** Missing fields, duplicate or unknown selectors, invalid encoding, invalid lines, and unsupported actions return `EINVAL` without changing any site for that command. A valid command matching no sites succeeds. Later commands still run after an error. The write returns the byte count on success or the last error on failure. Successful changes remain in effect.
+
+Consider a single write containing these three commands.
+
+```text
+module aster_core::syscall::chdir +p
+file chdir.rs +m
+file chdir.rs line 15 -p
+```
+
+The first enables both sites. The second fails because `+m` is unsupported. The third disables line 15. In the absence of other writers, line 30 remains enabled even though `write()` returns `EINVAL`. Read the catalog to check the result.
+
+## From the catalog to the call site
+
+A configuration change illustrates the division of responsibilities raised in [#2941]. The kernel decides which sites the user selected. OSTD controls how those sites change execution safely.
+
+### Registering sites at compile and link time
+
+For each retained call, OSTD's `debug!` macro defines a static `LogSite` containing `module_path!()`, `file!()`, `line!()`, and an initially zero `AtomicU8`. The linker script retains `.log_sites`. OSTD uses the section boundaries to expose a read-only catalog and initializes print bits before making the control interface available.
+
+Registration on first execution could miss the very first failure. Static registration lets us enable the message before calling `fchdir`, at the cost of space for every retained descriptor. The final ELF needs checks for alignment, contiguous records, and the mapping from sites to execution locations after optimization.
+
+### Applying a command
+
+Two safe APIs connect the kernel to OSTD in the prototype. `LoggingOff` indicates that the global level prevents enabling a site. The kernel maps it to `EPERM`.
+
+```rust
+pub fn sites() -> &'static [LogSite];
+pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
+```
+
+1. **procfs** checks permissions, copies the input, and passes it to the kernel's Dynamic Debug handler.
+2. **The kernel** parses the selectors and action, then scans the catalog for the intersection of file and line matches. Our `+p` command passes just the reference for line 30 and `true`.
+3. **OSTD** checks the Off restriction and applies updates under the configuration lock. It encapsulates the state and patch addresses. The kernel needs no access to writable code pages.
+
+One command and a global level change share the same lock. Another writer can run between two commands in one write. Neither logging nor catalog reads take this lock. Readers may see a mix of old and new states during a batch. A call that already passed its check may finish logging after the site is disabled.
+
+### Checking the switch at execution time
+
+The important part of the expansion at line 30 looks like this, omitting the declaration and record metadata.
+
+```rust
+if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
+    write_record(format_args!("raw_fd = {}", raw_fd));
+}
+```
+
+The bit controls entry to the logging path and publishes no other mutable data, so relaxed atomic accesses suffice. An enabled site submits its record directly to the logger without applying the global Info filter again. A disabled site skips argument evaluation. By the time a logger receives a `Record`, argument expressions have already run.
+
+## Reducing a disabled site to one NOP
+
+The developer might change a switch twice while the syscall runs repeatedly. The atomic version loads a byte, tests a bit, and branches on every visit. The static branches proposed in [#4122] move the decision to configuration time on x86_64.
+
+| State at line 30 | Configuration operation | Next execution of `sys_fchdir` |
+|---|---|---|
+| Disabled | Reserve a five-byte NOP | Fall through to the file lookup |
+| Enabled | `+p` replaces the NOP with a JMP | Jump to the log path, record `raw_fd`, and continue |
+| Disabled again | `-p` restores the NOP | Skip logging |
+
+Each logical site has an independent static key. Inlining can produce several instruction locations for one key. Under the configuration lock, OSTD should identify keys whose print bit changes, submit all affected locations together through the proposed `code_patch::apply_patches` API in [#4122], and publish the catalog state after success. One module-wide change can then share one CPU synchronization.
+
+Integration requires two guarantees.
+
+- **Recoverable updates.** If patches can partially succeed, the patching API must support rollback or recovery. A failed operation must not leave the catalog permanently inconsistent with the code.
+- **Safe execution during patching.** OSTD validates instruction locations, manages code page permissions, and synchronizes CPUs. The configuration lock only serializes writers. Sites reachable through NMI, machine check, panic, or patch callbacks while other CPUs are parked should retain the atomic switch until patching them is proven safe.
+
+The prototype uses a dedicated patcher only for `sys_chdir` and `sys_fchdir`. OSDK checks instruction boundaries and jump targets in the final x86_64 release ELF. The initiating CPU parks peers using interprocessor interrupts (IPIs). After the slots are rewritten, each CPU serializes instruction execution before resuming. Other sites and architectures retain atomic switches. The general patch API and failure recovery still need independent review.
+
+### Execution and configuration costs
+
+We compared both backends in the same x86_64 release kernel under QEMU/KVM. On one vCPU, a loop traversing 32 consecutive disabled sites with static branches took 19.4% of the atomic loop's time in an earlier experiment and 24.1% in a repeat, using the median paired ratio. Neither the single-site microbenchmark nor the end-to-end `fchdir` test showed a speedup.
+
+The table gives timestamp counter (TSC) ticks per control file `write()`. After warm-up, each configuration ran 21 batches of 64 operations per action. We report the median batch mean. Timing includes permission checks, parsing, matching, and updates. It excludes opening the file and reading back the catalog.
+
+| vCPUs | Sites | Atomic enable | Branch enable | Atomic disable | Branch disable |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 3,600 | 8,530 | 3,553 | 8,447 |
+| 1 | 32 | 7,253 | 11,914 | 7,204 | 12,138 |
+| 2 | 1 | 3,586 | 26,095 | 3,571 | 25,779 |
+| 2 | 32 | 7,429 | 29,471 | 7,414 | 29,691 |
+
+With two vCPUs, enabling one static branch cost about 7.3 times as much as enabling one atomic site. Repeating the enable on an already enabled branch took only 3,939 ticks, as it required no patch or CPU rendezvous. Enabling 32 branches together cost about 13% more than enabling one and shared a single rendezvous. Single-site commands matched module and line, while batches matched only the module. Each vCPU configuration used one boot. These measurements cannot predict tail latency in production workloads. See the [experiment log][implementation] for details.
+
+## Linux compatibility
+
+Linux records calls such as `pr_debug()` in `_ddebug` descriptors. It uses static branches with jump labels and checks flags otherwise. Asterinas adopts the control path, selector intersection, ordered execution, and flag operations. Scripts must account for different catalog columns, Rust module paths, and permissions. Function, format, class, line range, general glob, and additional output flag support are outside the initial scope.
+
+## Review and validation
+
+Should switching to Debug at runtime preserve per-site choices? Does the intersection of Rust module, file, and line cover the initial use cases, or do we need a stable function selector?
+
+The opening example provides an acceptance test for either backend. Boot at Info and check both entries before the first call. Enable only line 30, invoke both `chdir` and `fchdir`, and verify that only the latter logs. Change the global level and confirm the selection survives. Finally, disable the site and check that arguments are no longer evaluated. Permission errors, partial batch failures, concurrent updates, and patch recovery need separate tests.
 
 [#2941]: https://github.com/asterinas/asterinas/issues/2941
 [#4122]: https://github.com/asterinas/asterinas/issues/4122
-[roadmap]: roadmap.md
-[linux-dyndbg]: appendix/linux-dynamic-debug.md
-[debugfs]: appendix/debugfs.md
-[runtime-patching]: appendix/asterinas-runtime-patching.md
-[chinese]: design-proposal.md
+[baseline]: https://github.com/asterinas/asterinas/tree/82be03a4d37da5949e3f78962abae9cdab1dc630
+[prototype]: https://github.com/os-checker/asterinas/pull/3
+[linux-dyndbg]: https://docs.kernel.org/admin-guide/dynamic-debug-howto.html
+[implementation]: implementation.md

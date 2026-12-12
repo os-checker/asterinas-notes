@@ -1,8 +1,8 @@
 # Asterinas Dynamic Debug 设计提案
 
-在运行中的 Asterinas 上，开发者可以通过 `/proc/dynamic_debug/control` 单独开启一条 `debug!` 日志，复现问题后再关闭。本文提议先用原子开关实现这套接口，再用 [#4122] 提议的静态分支降低关闭日志的成本。
+本提案让开发者在运行中的 Asterinas 上通过 `/proc/dynamic_debug/control` 单独开启一条 `debug!` 日志，复现问题后再关闭。先用原子开关提供这套接口，再评估 [#4122] 提议的静态分支能否降低关闭日志的成本。
 
-本文以 Asterinas `main`（`82be03a4d`）为基线。下文的命令和行为是待评审的设计，与 `dynamic-debug` 原型（`db0a09896`）的差异见文末。[英文旧稿][english] 尚未同步。
+设计以 Asterinas [`82be03a4d`][baseline] 为基线。[原型][prototype] 已实现下述控制语义，x86_64 静态分支仍限于两个实验站点。希望评审者重点讨论全局日志级别与逐点开关的关系，以及 Linux 选择器如何适配 Rust。
 
 ## 从一次 fchdir 排查开始
 
@@ -12,7 +12,7 @@
 debug!("raw_fd = {}", raw_fd);
 ```
 
-目前 `debug!` 调用通用的 `log!(Level::Debug, ...)`，所有调用点共用一个运行时日志级别。把级别从 Info 调到 Debug 后，systemd 等后台进程的系统调用日志也会涌入。这正是 [#2941] 描述的困境。即使事后用 `grep` 筛选，内核也已经为其他日志求值、格式化并输出了内容。
+基线中的 `debug!` 调用通用的 `log!(Level::Debug, ...)`，所有调用点共用一个运行时日志级别。把级别从 Info 调到 Debug 后，systemd 等后台进程的系统调用日志也会涌入。这正是 [#2941] 描述的困境。即使事后用 `grep` 筛选，内核也已经为其他日志求值、格式化并输出了内容。
 
 我们希望保持全局 Info，先查看这个文件里有哪些调用点。下文把一处 `debug!` 宏调用称为一个**站点**。
 
@@ -55,21 +55,26 @@ echo "$site -p" > "$control"
 
 ### 如何选中站点
 
-沿用 [Linux Dynamic Debug][linux-dyndbg] 的 procfs 路径和常用命令形式。Asterinas 已有 procfs，提供这一入口无需等待 [debugfs]。将来若需要 debugfs 别名，两个入口应共享同一份目录和命令处理逻辑。
+沿用 [Linux Dynamic Debug][linux-dyndbg] 的 procfs 路径和常用命令形式。Asterinas 已有 procfs，提供这一入口无需等待 debugfs。将来若需要 debugfs 别名，两个入口应共享同一份目录和命令处理逻辑。
 
 ```text
-[模块条件] [文件条件] [行号条件] <动作>
+command  := { selector } action
+selector := "module" pattern | "file" pattern | "line" number
+action   := "+p" | "-p" | "=p" | "=_"
+number   := [0-9]+
 ```
 
-条件可按任意顺序出现，每种最多一次，所有条件必须同时满足。只写 `file chdir.rs` 会选中两个站点，只写 `line 30` 还会选中其他文件的第 30 行。因此首期就支持组合条件。省略全部条件时，动作作用于所有站点。
+每条命令以一个动作为结尾。`pattern` 是一个非空字段，不解析引号和转义。条件可按任意顺序出现，每种最多一次，所有条件必须同时满足。只写 `file chdir.rs` 会选中两个站点，只写 `line 30` 还会选中其他文件的第 30 行。因此首期就支持组合条件。省略全部条件时，动作作用于所有站点。
 
 | 条件 | 匹配规则 |
 |---|---|
 | `module aster_core::syscall::*` | 对 `module_path!()` 返回的完整 Rust 模块路径做精确匹配，末尾 `*` 表示前缀匹配 |
 | `file chdir.rs` | 精确匹配文件名或目录中显示的完整源码路径，末尾 `*` 对完整路径做前缀匹配 |
-| `line 30` | 匹配从 1 开始的十进制源码行号，取值须能用 `u32` 表示 |
+| `line 30` | 匹配从 1 开始的十进制源码行号，范围为 1 到 4294967295，不接受符号或区间 |
 
 保留 Linux 的 `module` 关键字，值采用 Rust 模块路径。它可以直接从调用点取得，也能区分同一 crate 内的不同模块。按 component 选择需要额外维护组件与源码的映射。函数名也不能从 `module_path!()` 推出，示例中的两个函数就共享一个模块路径。
+
+仅末尾的一个 `*` 有通配含义。例如 `file chdir.rs` 匹配文件名，`file chdir*` 只匹配完整路径以 `chdir` 开头的站点。要区分同名文件，可以使用目录中的完整路径。
 
 站点编号只在本次启动有效，源码位置也可能随构建变化。脚本应先读目录确认路径和行号。同一位置若有多个站点，命令会更新全部匹配项。
 
@@ -91,13 +96,23 @@ echo "$site -p" > "$control"
 
 通用 `log!`（包括显式传入 `Level::Debug`）、其他级别宏和第三方 `log` bridge 仍遵守全局过滤。`log_enabled!(Level::Debug)` 也只查询全局级别。用它包裹示例中的 `debug!` 会导致 Info 下已开启的站点无法执行。
 
-### 写入失败时会发生什么
+### 解析顺序与错误处理
 
-控制文件允许读取，写入须通过 VFS 权限检查，并在初始用户命名空间拥有 `SYS_ADMIN`。目录支持按偏移读取直到 EOF。一次 `write()` 提交完整输入，最多 4095 字节，不跨写入拼接。权限检查、长度检查或用户内存复制失败时，整批不执行。
+控制文件的权限为 `0644`，读操作支持按偏移分段读取直到 EOF。写入还要求调用者在初始用户命名空间拥有 `SYS_ADMIN`。每次 `write()` 都是独立的输入，忽略写偏移，不拼接上一次写入的片段。
 
-换行或分号分隔命令，字段用 ASCII 空白分隔。每个片段中，从以 `#` 开头的字段起忽略余下内容。空片段跳过。合法命令无匹配也算成功。未知或重复条件、非法行号、无效 UTF-8 和不支持的标志均返回 `EINVAL`。
+1. **检查整批输入。** VFS 拒绝写入时返回相应权限错误，缺少能力返回 `EPERM`。包含空白、注释和分隔符在内最多 4095 字节。超长返回 `E2BIG`，复制用户内存失败返回 `EFAULT`。这些错误发生在执行任何命令之前。空写入返回 0。
+2. **切分命令。** 先按换行或分号切分，再跳过空片段和首个非空白字节为 `#` 的片段。其余片段须是有效 UTF-8，按 ASCII 空白分字段。从首个以 `#` 开头的字段起忽略本片段余下内容。因此 `+p # note; -p` 会执行两条命令，`+p#note` 则是非法动作。
+3. **按序执行。** 缺失字段、重复或未知条件、无效编码、非法行号或动作返回 `EINVAL`，该命令不修改站点。合法命令匹配零个站点也算成功。即使某条命令失败，后续命令仍继续执行。全部成功时返回写入字节数，否则返回最后一次错误，保留成功的更新。
 
-沿用 Linux 的逐条执行语义。若三条命令中第二条有误，第一条仍然生效，第三条继续执行。最终返回最后一次错误，全部成功则返回写入字节数。发生错误后，可以回读目录确认实际状态。
+例如，一次写入以下内容。
+
+```text
+module aster_core::syscall::chdir +p
+file chdir.rs +m
+file chdir.rs line 15 -p
+```
+
+第一条打开两个站点，第二条因不支持 `+m` 失败，第三条关闭第 15 行。若没有其他写者，尽管 `write()` 返回 `EINVAL`，第 30 行仍然开启。此时可以回读目录确认结果。
 
 ## 从目录到调用点
 
@@ -111,11 +126,11 @@ OSTD 的 `debug!` 宏为每个保留的调用点定义一个静态 `LogSite`，�
 
 ### 配置时按命令提交更新
 
-建议 OSTD 提供以下安全接口，名称和类型为示意。
+原型通过两个安全接口连接 kernel 和 OSTD。`LoggingOff` 表示当前全局级别禁止开启站点，kernel 将它映射为 `EPERM`。
 
 ```rust
 pub fn sites() -> &'static [LogSite];
-pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), UpdateError>;
+pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
 ```
 
 1. **procfs** 检查权限并复制输入，把命令交给 kernel 的 Dynamic Debug 模块。
@@ -129,7 +144,7 @@ pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), Upd
 第 30 行展开后的主要逻辑如下，省略了站点声明和记录元数据。
 
 ```rust
-if SITE.flags.load(Ordering::Relaxed) & PRINT != 0 {
+if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
     write_record(format_args!("raw_fd = {}", raw_fd));
 }
 ```
@@ -153,37 +168,36 @@ if SITE.flags.load(Ordering::Relaxed) & PRINT != 0 {
 - **更新失败后状态可恢复。** 若补丁可能部分生效，通用补丁接口必须能回滚或恢复一致状态。返回失败时不能让目录永久显示与实际执行不同的开关。
 - **补丁期间执行安全。** OSTD 负责验证指令位置、处理代码页权限和跨 CPU 同步。配置锁只能串行化写者。若停驻其他 CPU 时仍可能从 NMI、机器检查、panic 或补丁回调到达某处日志，该站点继续使用原子开关，直到能证明改码安全。
 
-其他架构可继续使用原子版本。具体指令布局及同步协议见[运行期代码修改附录][runtime-patching]。
+原型仅对 `sys_chdir` 和 `sys_fchdir` 使用专用改码路径。OSDK 在 x86_64 release 构建时检查最终 ELF 中的指令边界和跳转目标。更新时，发起 CPU 通过处理器间中断（IPI）停驻其他 CPU，改写槽位后各 CPU 执行指令序列化再继续。其他站点和架构保留原子开关。通用补丁接口及失败恢复仍需独立评审。
 
-在单 vCPU 内核中连续经过 32 个关闭站点时，静态分支组的耗时在此前实验和此次复测中分别为原子组的 19.4% 和 24.1%。单站点微基准和完整 `fchdir` 路径均未观察到加速。
+### 执行与配置的成本
 
-配置时的代价也需要考虑。双 vCPU 下，开启一个静态分支的控制文件写入耗时约为原子组的 7.3 倍。一次开启 32 个静态分支只比开启一个多花约 13%，因为它们可以共用一次 CPU 同步。扩大覆盖范围前还需评估实际负载和内核体积。详见[实验记录][implementation]。
+在 x86_64 release 内核上，用 QEMU/KVM 比较同一内核中的两种后端。单 vCPU 连续经过 32 个关闭站点时，静态分支组与原子组的配对耗时比中位数在两次实验中分别为 19.4% 和 24.1%。单站点微基准和完整 `fchdir` 路径均未观察到加速。
 
-## 与 Linux 和现有原型的差异
+下表给出一次控制文件 `write()` 的耗时，单位为时间戳计数器（TSC）的 ticks。每个配置预热后采集 21 批，每批每类操作 64 次，报告批均值的中位数。计时包括权限检查、解析、匹配和更新，不含打开文件和回读目录。
 
-Linux 的 `_ddebug` 描述符和静态分支提供了机制上的参考。首期沿用控制路径、条件取交集、按序执行和标志操作。目录列格式、Rust 模块路径及权限约束需要脚本适配。函数、格式串、class、行号范围、一般 glob 和附加输出标志暂不支持。详见 [Linux 接口对照][linux-dyndbg]。
+| vCPU | 站点数 | 原子开启 | 静态分支开启 | 原子关闭 | 静态分支关闭 |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 3,600 | 8,530 | 3,553 | 8,447 |
+| 1 | 32 | 7,253 | 11,914 | 7,204 | 12,138 |
+| 2 | 1 | 3,586 | 26,095 | 3,571 | 25,779 |
+| 2 | 32 | 7,429 | 29,471 | 7,414 | 29,691 |
 
-下表以 `db0a09896` 为对照。后续本地原型已实现前四项变更，静态分支仍使用专用实验路径。
+双 vCPU 下，开启一个静态分支的写入耗时约为原子组的 7.3 倍。对已开启的静态分支重复写入只需 3,939 ticks，此时无需改码或停驻 CPU。一次开启 32 个静态分支只比开启一个多花约 13%，这些站点共用一次同步。单站点按模块和行号匹配，批量命令只按模块匹配。每种 vCPU 配置仅启动一次，结果不能代表实际负载的尾延迟。详见[实验记录][implementation]。
 
-| 原型 `db0a09896` | 提议的变更 |
-|---|---|
-| 每条命令最多一个选择器 | 支持组合条件，使示例能单独选中 `fchdir` |
-| 每次 `set_max_level` 都重设全部打印位 | 启动时初始化，运行时只有 Off 清空选择 |
-| 站点登记后仍在开关处检查编译期上限 | 编译期排除 Debug 时连同描述符一起移除 |
-| 可保存并显示 `m`、`f`、`l`、`t`、`s`、`d`，尚未改变输出 | 在真正提供对应输出之前拒绝这些标志 |
-| x86_64 仅为 `chdir` 模块试验专用改码路径 | 以原子开关作为可移植基线，通用补丁设施通过评审后再接入 |
+## Linux 兼容范围
+
+Linux 用 `_ddebug` 描述符记录 `pr_debug()` 等调用点，有 jump label 支持时使用静态分支，否则检查标志。Asterinas 沿用控制路径、条件取交集、按序执行和标志操作。脚本需要适配目录列、Rust 模块路径及权限约束。首期不接受函数、格式串、class、行号范围、一般 glob 和附加输出标志。
 
 ## 评审与验证重点
 
 建议评审时优先确认两个取舍。运行时切换到 Debug 是否应保留逐点选择？用 Rust 模块路径和文件、行号的交集定位站点，能否满足首期需求，还是需要稳定的函数选择器？
 
-可以用开头的例子验收两种后端。启动时设为 Info，在首次调用前确认两条目录记录都存在。只开启第 30 行，分别执行 `chdir` 和 `fchdir`，检查只有后者输出。然后切换全局级别，验证选择仍然保留，最后关闭站点并确认参数不再求值。权限错误、批量命令部分失败、并发更新和补丁失败恢复另行验证。实施安排见[路线图][roadmap]。
+可以用开头的例子验收两种后端。启动时设为 Info，在首次调用前确认两条目录记录都存在。只开启第 30 行，分别执行 `chdir` 和 `fchdir`，检查只有后者输出。然后切换全局级别，验证选择仍然保留，最后关闭站点并确认参数不再求值。权限错误、批量命令部分失败、并发更新和补丁失败恢复另行验证。
 
 [#2941]: https://github.com/asterinas/asterinas/issues/2941
 [#4122]: https://github.com/asterinas/asterinas/issues/4122
-[english]: design-proposal-EN.md
-[linux-dyndbg]: appendix/linux-dynamic-debug.md
-[debugfs]: appendix/debugfs.md
-[runtime-patching]: appendix/asterinas-runtime-patching.md
+[baseline]: https://github.com/asterinas/asterinas/tree/82be03a4d37da5949e3f78962abae9cdab1dc630
+[prototype]: https://github.com/os-checker/asterinas/pull/3
+[linux-dyndbg]: https://docs.kernel.org/admin-guide/dynamic-debug-howto.html
 [implementation]: implementation.md
-[roadmap]: roadmap.md
