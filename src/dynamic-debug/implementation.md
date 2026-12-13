@@ -1,6 +1,6 @@
 # Asterinas Dynamic Debug 实现与验证
 
-本文记录 [设计提案][proposal] 在 Asterinas [`3f04acf62`][revision] 上的原型。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
+本文记录 [设计提案][proposal] 在 Asterinas [`daf30b923`][all-sites] 上的原型。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
 
 ## 注册范围与日志路径
 
@@ -9,6 +9,17 @@
 这次实验从 `aster_core::syscall::chdir` 开始。模块里只有两个 Debug 调用点，`sys_chdir` 记录路径，`sys_fchdir` 记录文件描述符。它们直接位于 syscall handler 中，因此可以围绕任务上下文审查改码期间的可达性。`ostd/src/log/mod.rs` 的 `__native_debug_site()` 用模块名限定范围。共享文件系统辅助函数、其他模块和非 x86_64 架构继续走原子标志路径。把范围扩展到共享代码之前，需要重新沿 NMI、机器检查、panic 和 IPI 回调等调用路径审查站点能否在改码期间执行。相关背景见 [设计提案][proposal]、[Asterinas runtime patching](appendix/asterinas-runtime-patching.md) 和 [Linux runtime patching](appendix/linux-runtime-patching.md)。
 
 入口选在 `debug!` 本身。`debug!("raw_fd = {}", raw_fd)` 展开时会定义 `__SITE`，把模块、文件、行号和原子标志放进 `.log_sites`。例如 `info!("ready")` 通过通用 `log!` 检查全局级别，直接调用 `log!(Level::Debug, "...")` 也是如此。两条路径都在通过各自的过滤后构造格式化参数，再交给同一个 logger。procfs 直接遍历 `debug!` 注册的目录。
+
+### 开启或关闭所有站点
+
+```sh
+echo "+p" > /proc/dynamic_debug/control
+echo "-p" > /proc/dynamic_debug/control
+```
+
+两条命令直接操作所有已登记的 `debug!` 站点，不改变全局日志级别。第二条命令会关闭原先单独开启的站点。处于 Off 时，尝试开启已登记站点返回 `EPERM`。
+
+此前解析器已经允许省略选择器。[`daf30b923`][all-sites] 将这种命令直接交给 OSTD 的 `set_all_printing()`，省去为整张目录收集站点引用的临时数组。它与全局 Off 共用更新逻辑，在配置锁内一次提交所有需要修改的静态分支，再更新目录。带选择器的命令仍走 `set_printing()`。
 
 ### 从控制文件选中一条日志
 
@@ -134,6 +145,10 @@ docker exec kernel-dev bash -lc '
     cargo osdk build --release --target-arch x86_64
 '
 ```
+
+### 全量命令的定向验证
+
+[`daf30b923`][all-sites] 在 x86_64 release 双 vCPU 内核通过 8 组共 39 项断言。新增用例依次写入带换行的 `-p`、`+p`、`-p`，每次读完整张目录，检查所有行依次为 `=_`、`=p`、`=_`，且站点数量相等并非零。该构建有 280 个站点，其中 2 个使用静态分支。另用 shell 执行上面的两条命令，开启后调用 `fchdir(98763)` 打印了参数，关闭后调用 `fchdir(98764)` 没有打印。
 
 ### 组合选择器版本的定向验证
 
@@ -468,7 +483,7 @@ guest 输出 `KERNEL_GATE,<样本号>,<后端>,<TSC ticks>`。将每条记录的
 
 ### 复现切换实验
 
-在 `kernel-dev` 中使用上文构建的本地 OSDK。将实验目录复制到容器并设置 `bench_dir`，以可启动且包含 shell、procfs 和 `reboot` 的 initramfs 作为 `base`。[准备脚本][switch-script] 会编译当前源码中的定向回归和切换程序。两种配置均需看到七组回归零失败、84 行 `SWITCH,` 样本及 `SWITCH_DONE`。
+在 `kernel-dev` 中使用上文构建的本地 OSDK。将实验目录复制到容器并设置 `bench_dir`，以可启动且包含 shell、procfs 和 `reboot` 的 initramfs 作为 `base`。[准备脚本][switch-script] 会编译当前源码中的定向回归和切换程序。两种配置均需看到全部回归零失败、84 行 `SWITCH,` 样本及 `SWITCH_DONE`。
 
 ```bash
 set -eu
@@ -496,3 +511,4 @@ done
 [gate-patch]: implementation/kernel-gate-bench.patch
 [gate-recheck]: implementation/gate-recheck.csv
 [revision]: https://github.com/os-checker/asterinas/commit/3f04acf62620b1188aa0ba4f29fccdd6af9e0b1d
+[all-sites]: https://github.com/os-checker/asterinas/commit/daf30b923c0fcfa5f7a6c47be2d50b15f694d350

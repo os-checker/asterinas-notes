@@ -1,21 +1,21 @@
 # Dynamic Debug 实施路线图
 
-设计讨论见 [#4465]，代码由 [#2] 和 [#3] 跟踪。以下状态对应 `dynamic-debug` 分支的 [`3f04acf62`][revision]。设计仍待评审，原型尚未合入上游。完整接口见[中文提案][design-proposal]和[英文提案][english]。
+设计讨论见 [#4465]，代码由 [#2] 和 [#3] 跟踪。以下状态对应 `dynamic-debug` 分支的 [`daf30b923`][revision]。设计仍待评审，原型尚未合入上游。完整接口见[中文提案][design-proposal]和[英文提案][english]。
 
 ## 当前实现与验证
 
 - **站点与日志级别。** OSTD 为编译期保留的 `debug!` 登记静态站点，启动时按全局级别初始化。非 Off 级别间切换保留选择，Off 清空所有站点并拒绝开启匹配项（`EPERM`）。通用 `log!`、`log_enabled!` 和第三方 bridge 仍按全局级别过滤。
-- **命令。** `/proc/dynamic_debug/control` 接受任意顺序的 `module`、`file` 和 `line` 条件，每种最多一次，取交集。省略条件时匹配全部。仅支持 `+p`、`-p`、`=p`、`=_`。每次写入最多 4095 字节，按命令串行更新，部分失败保留成功结果。
+- **命令。** `/proc/dynamic_debug/control` 接受任意顺序的 `module`、`file` 和 `line` 条件，每种最多一次，取交集。直接写入 `+p` 开启全部已登记站点，写入 `-p` 关闭全部站点。仅支持 `+p`、`-p`、`=p`、`=_`。每次写入最多 4095 字节，按命令串行更新，部分失败保留成功结果。
 - **后端。** 普通站点读取原子打印位。x86_64 的 `chdir` 模块有两个专用实验槽，尚未接入 [#4122] 的通用补丁设施。OSDK 在 release 构建检查槽位和跳转目标。
 
 | x86_64 定向验证 | 结果 |
 |---|---|
 | 普通内核与编译期裁剪 | release 构建验证两个改码槽。临时将编译期上限设为 Info 后，站点目录和改码表均为空 |
-| 双 vCPU 回归 | 7 组共 33 项断言通过。第 30 行启用后输出 `raw_fd`，第 15 行保持关闭，关闭后第二次调用不再输出 |
+| 双 vCPU 回归 | 8 组共 39 项断言通过，覆盖全量开启、关闭及整张目录回读。第 30 行启用后输出 `raw_fd`，第 15 行保持关闭，关闭后第二次调用不再输出 |
 | 临时探针 | 参数在关闭时不求值，切换非 Off 级别保留选择，Off 清空且拒绝开启 |
-| 执行与切换 | 完成关闭路径复测及 1、2 个 vCPU 上单站点和 32 站点切换实验，含重复写入对照，详见[实现与实验记录][implementation] |
+| 执行与切换 | 在 `3f04acf62` 完成关闭路径复测及 1、2 个 vCPU 上单站点和 32 站点切换实验，含重复写入对照，详见[实现与实验记录][implementation] |
 
-本轮未重跑其他架构或 Rust 内核单元测试。下列历史验证属于各自版本，不能作为当前版本的通过记录。
+全量命令版本重跑了 x86_64 双核控制回归。编译期裁剪、临时探针及性能数据沿用 `3f04acf62` 的记录，未重跑其他架构或 Rust 内核单元测试。下列历史验证属于各自版本，不能作为当前版本的通过记录。
 
 ## 批量写入版本的历史验证
 
@@ -326,6 +326,6 @@ OSDK_TARGET_ARCH=riscv64 cargo osdk run \
 [#3]: https://github.com/os-checker/asterinas/pull/3
 
 [#4465]: https://github.com/asterinas/asterinas/issues/4465
-[revision]: https://github.com/os-checker/asterinas/commit/3f04acf62620b1188aa0ba4f29fccdd6af9e0b1d
+[revision]: https://github.com/os-checker/asterinas/commit/daf30b923c0fcfa5f7a6c47be2d50b15f694d350
 [english]: design-proposal-EN.md
 [implementation]: implementation.md

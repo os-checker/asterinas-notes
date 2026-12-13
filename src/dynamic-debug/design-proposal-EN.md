@@ -53,6 +53,19 @@ Configuration and logging can run concurrently. Matching strings at configuratio
 
 ## Control interface
 
+### Enabling or disabling all sites
+
+With no selector, `+p` enables every registered `debug!` site and `-p` disables every one. Neither command changes the global log level.
+
+```sh
+# Enable all sites.
+echo "+p" > /proc/dynamic_debug/control
+# Disable all sites.
+echo "-p" > /proc/dynamic_debug/control
+```
+
+Both commands overwrite previous choices. For example, after `+p`, write `file chdir.rs line 15 -p` to silence just the pathname. A subsequent `-p` clears every print bit, including line 30. It does not restore the earlier selection. At global Off, enabling registered sites returns `EPERM`. Sites omitted at build time cannot be enabled.
+
 ### Selecting sites
 
 We adopt the procfs path and common command forms from [Linux Dynamic Debug][linux-dyndbg]. Asterinas already has procfs, so the interface can ship independently of debugfs. A future debugfs alias should share the catalog and command handler.
@@ -126,16 +139,19 @@ Registration on first execution could miss the very first failure. Static regist
 
 ### Applying a command
 
-Two safe APIs connect the kernel to OSTD in the prototype. `LoggingOff` indicates that the global level prevents enabling a site. The kernel maps it to `EPERM`.
+These safe APIs connect the kernel to OSTD in the prototype. `LoggingOff` indicates that the global level prevents enabling a site. The kernel maps it to `EPERM`.
 
 ```rust
 pub fn sites() -> &'static [LogSite];
+pub fn set_all_printing(enabled: bool) -> Result<(), LoggingOff>;
 pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
 ```
 
 1. **procfs** checks permissions, copies the input, and passes it to the kernel's Dynamic Debug handler.
 2. **The kernel** parses the selectors and action, then scans the catalog for the intersection of file and line matches. Our `+p` command passes just the reference for line 30 and `true`.
 3. **OSTD** checks the Off restriction and applies updates under the configuration lock. It encapsulates the state and patch addresses. The kernel needs no access to writable code pages.
+
+Commands without selectors call `set_all_printing()` directly, avoiding a temporary array of references to the whole catalog. Both paths update the same site state.
 
 One command and a global level change share the same lock. Another writer can run between two commands in one write. Neither logging nor catalog reads take this lock. Readers may see a mix of old and new states during a batch. A call that already passed its check may finish logging after the site is disabled.
 
@@ -186,6 +202,8 @@ The table gives timestamp counter (TSC) ticks per control file `write()`. After 
 With two vCPUs, enabling one static branch cost about 7.3 times as much as enabling one atomic site. Repeating the enable on an already enabled branch took only 3,939 ticks, as it required no patch or CPU rendezvous. Enabling 32 branches together cost about 13% more than enabling one and shared a single rendezvous. Single-site commands matched module and line, while batches matched only the module. Each vCPU configuration used one boot. These measurements cannot predict tail latency in production workloads. See the [experiment log][implementation] for details.
 
 ## Linux compatibility
+
+Linux also accepts bare `+p` and `-p`. Without a `class` selector, Linux matches the default class only. Sites assigned to a named class require a separate query. Asterinas initially has no classes.
 
 Linux records calls such as `pr_debug()` in `_ddebug` descriptors. It uses static branches with jump labels and checks flags otherwise. Asterinas adopts the control path, selector intersection, ordered execution, and flag operations. Scripts must account for different catalog columns, Rust module paths, and permissions. Function, format, class, line range, general glob, and additional output flag support are outside the initial scope.
 

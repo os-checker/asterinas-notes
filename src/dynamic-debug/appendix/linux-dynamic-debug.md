@@ -139,9 +139,15 @@ flags 操作符决定如何修改匹配调用点的 flags：
 
 ### 命令示例
 
+省略选择器即可批量控制默认类别的全部站点。Linux 的 `ddebug_change()` 在没有 `class` 条件时要求 `class_id == _DPRINTK_CLASS_DFLT`，显式分类的站点需要另外指定类别。打印位决定是否生成消息，控制台能否显示仍取决于 printk 的输出设置。
+
 ```sh
 # 查看可控调用点
 cat /proc/dynamic_debug/control
+
+# 开启、关闭默认类别的全部站点
+echo "+p" > /proc/dynamic_debug/control
+echo "-p" > /proc/dynamic_debug/control
 
 # 启用某文件的所有 pr_debug 调用点
 echo 'file drivers/usb/* +p' > /proc/dynamic_debug/control

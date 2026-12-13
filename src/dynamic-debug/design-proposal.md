@@ -53,6 +53,19 @@ echo "$site -p" > "$control"
 
 ## 控制接口
 
+### 开启或关闭全部站点
+
+省略选择器时，`+p` 开启全部已登记的 `debug!` 站点，`-p` 关闭全部站点。两条命令都不改变全局日志级别。
+
+```sh
+# 全部开启。
+echo "+p" > /proc/dynamic_debug/control
+# 全部关闭。
+echo "-p" > /proc/dynamic_debug/control
+```
+
+全量命令会覆盖之前的选择。例如，写入 `+p` 后可以用 `file chdir.rs line 15 -p` 单独关闭路径日志。随后写入 `-p` 会清除包括第 30 行在内的所有打印位，不会恢复先前的选择。全局级别为 Off 时，开启已登记站点会返回 `EPERM`。编译时裁掉的站点无法开启。
+
 ### 如何选中站点
 
 沿用 [Linux Dynamic Debug][linux-dyndbg] 的 procfs 路径和常用命令形式。Asterinas 已有 procfs，提供这一入口无需等待 debugfs。将来若需要 debugfs 别名，两个入口应共享同一份目录和命令处理逻辑。
@@ -126,16 +139,19 @@ OSTD 的 `debug!` 宏为每个保留的调用点定义一个静态 `LogSite`，�
 
 ### 配置时按命令提交更新
 
-原型通过两个安全接口连接 kernel 和 OSTD。`LoggingOff` 表示当前全局级别禁止开启站点，kernel 将它映射为 `EPERM`。
+原型通过以下安全接口连接 kernel 和 OSTD。`LoggingOff` 表示当前全局级别禁止开启站点，kernel 将它映射为 `EPERM`。
 
 ```rust
 pub fn sites() -> &'static [LogSite];
+pub fn set_all_printing(enabled: bool) -> Result<(), LoggingOff>;
 pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
 ```
 
 1. **procfs** 检查权限并复制输入，把命令交给 kernel 的 Dynamic Debug 模块。
 2. **kernel** 解析条件和动作，遍历只读目录，取文件与行号条件的交集。示例中的 `+p` 只提交第 30 行的站点引用和 `true`。
 3. **OSTD** 在配置锁内检查 Off 限制并更新站点。站点状态和后续改码所需的地址都由 OSTD 封装，kernel 无需接触可写代码页。
+
+无选择器命令直接调用 `set_all_printing()`，无需为整张目录创建临时引用数组。两种更新路径共用同一份站点状态。
 
 一次命令和全局级别变更共用一把配置锁。其他写者可以在同一次写入的两条命令之间插入更新。日志执行和目录读取不取该锁，因此批量更新期间可能看到部分站点已改变。已经通过开关的日志也可能在关闭后才输出。
 
@@ -186,6 +202,8 @@ if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
 双 vCPU 下，开启一个静态分支的写入耗时约为原子组的 7.3 倍。对已开启的静态分支重复写入只需 3,939 ticks，此时无需改码或停驻 CPU。一次开启 32 个静态分支只比开启一个多花约 13%，这些站点共用一次同步。单站点按模块和行号匹配，批量命令只按模块匹配。每种 vCPU 配置仅启动一次，结果不能代表实际负载的尾延迟。详见[实验记录][implementation]。
 
 ## Linux 兼容范围
+
+Linux 也支持无选择器的 `+p` 和 `-p`。省略 `class` 时只匹配默认类别，显式分类的站点需要单独选择。Asterinas 首期没有类别划分。
 
 Linux 用 `_ddebug` 描述符记录 `pr_debug()` 等调用点，有 jump label 支持时使用静态分支，否则检查标志。Asterinas 沿用控制路径、条件取交集、按序执行和标志操作。脚本需要适配目录列、Rust 模块路径及权限约束。首期不接受函数、格式串、class、行号范围、一般 glob 和附加输出标志。
 
