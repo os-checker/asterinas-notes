@@ -24,8 +24,8 @@ grep -F 'chdir.rs:' "$control"
 Each row shows a site ID, file and line, Rust module path, and current flags. Here are the two entries for this build.
 
 ```text
-122 /asterinas/kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
-121 /asterinas/kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
+122 kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
+121 kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
 ```
 
 Line 15 logs the pathname passed to `chdir`. Line 30 logs the file descriptor passed to `fchdir`. Both are disabled (`=_`). Enable just line 30.
@@ -73,7 +73,7 @@ We adopt the procfs path and common command forms from [Linux Dynamic Debug][lin
 ```text
 command  := { selector } action
 selector := "module" pattern | "file" pattern | "line" number
-action   := "+p" | "-p" | "=p" | "=_"
+action   := ("+" | "-" | "=") [pmfsltd_]+
 number   := [0-9]+
 ```
 
@@ -93,7 +93,25 @@ IDs are valid for one boot. Source locations can change between builds, so scrip
 
 ### Site switches and the global log level
 
-Initially the only flag is `p` for printing. `+p` sets it and `-p` clears it. The replacement actions `=p` and `=_` set the entire flag set to print only and empty, respectively. Commands update state directly. The kernel saves no matching rules. If we enable a module, disable line 15, and enable the module again, line 15 is enabled again.
+Only `p` enables printing. As in Linux, no optional fields are enabled by default. With Debug enabled at boot, sites start at `=p`. Otherwise they start at `=_`. The logger still supplies the timestamp and severity.
+
+| Flag | Effect |
+|---|---|
+| `p` | Evaluate the arguments and print the message |
+| `m` | Add the Rust module path |
+| `f` | Add the enclosing function name, inferred from a Rust type name on a best-effort basis |
+| `s`, `l` | Add the source path and line number independently |
+| `t` | Add the thread ID, or `<intr>` or `<kernel>` when appropriate |
+| `d` | Append up to 12 stack addresses in task context with interrupts enabled, otherwise show `[stack unavailable]` |
+
+Use `+` to add flags, `-` to remove them, and `=` to replace the set. The catalog lists flags in `pmfsltd` order. The placeholder `_` contributes no bits. Repeated letters have no extra effect. Each command takes one action, so use two commands to remove the module and enable printing while retaining other fields.
+
+```sh
+echo "$site =mfsl" > "$control"
+echo "$site -m; $site +p" > "$control"
+```
+
+Line 30 now shows `=pfsl`. Calling `fchdir(98105)` produces `sys_fchdir:kernel/core/src/syscall/chdir.rs:30: raw_fd = 98105`. Both `-p` and global Off preserve formatting choices. Use `=p` for just the message or `=_` to clear all flags.
 
 We propose retaining compile-time elimination and the boot-time log selection while allowing independent changes at runtime.
 
@@ -103,7 +121,7 @@ We propose retaining compile-time elimination and the boot-time log selection wh
 | Boot with Debug enabled | All registered sites start enabled, preserving boot-time debugging |
 | Boot at Info or another lower non-Off level | Sites start disabled. Use `+p` to enable selected sites |
 | Switch between non-Off levels at runtime | Preserve each print bit. `+p` works at Info and `-p` works at Debug |
-| Boot at or switch to Off | Clear all sites. Attempts to enable matching sites return `EPERM`. Leaving Off keeps sites disabled until explicitly enabled |
+| Boot at or switch to Off | Clear every print bit. Attempts to enable matching sites return `EPERM`. Leaving Off keeps sites disabled until explicitly enabled |
 
 Changing the verbosity of ordinary logs preserves an ongoing investigation. The trade-off is that calling `set_max_level(Debug)` at runtime no longer enables every `debug!` site. Write `+p` with no selectors to do that. Clearing the switches on Off keeps logging silent without an extra global load at each site.
 
@@ -121,11 +139,11 @@ Consider a single write containing these three commands.
 
 ```text
 module aster_core::syscall::chdir +p
-file chdir.rs +m
+file chdir.rs +x
 file chdir.rs line 15 -p
 ```
 
-The first enables both sites. The second fails because `+m` is unsupported. The third disables line 15. In the absence of other writers, line 30 remains enabled even though `write()` returns `EINVAL`. Read the catalog to check the result.
+The first enables both sites. The second fails because `+x` is unsupported. The third disables line 15. In the absence of other writers, line 30 remains enabled even though `write()` returns `EINVAL`. Read the catalog to check the result.
 
 ## From the catalog to the call site
 
@@ -135,6 +153,8 @@ A configuration change illustrates the division of responsibilities raised in [#
 
 For each retained call, OSTD's `debug!` macro defines a static `LogSite` containing `module_path!()`, `file!()`, `line!()`, and an initially zero `AtomicU8`. The linker script retains `.log_sites`. OSTD uses the section boundaries to expose a read-only catalog and initializes print bits before making the control interface available.
 
+The macro captures each location once. The catalog, file selector, and log record use the same site metadata. OSDK supplies the project root so absolute paths in the tree become project-relative. Other absolute paths fall back to the basename. Relative paths are unchanged.
+
 Registration on first execution could miss the very first failure. Static registration lets us enable the message before calling `fchdir`, at the cost of space for every retained descriptor. The final ELF needs checks for alignment, contiguous records, and the mapping from sites to execution locations after optimization.
 
 ### Applying a command
@@ -142,16 +162,16 @@ Registration on first execution could miss the very first failure. Static regist
 These safe APIs connect the kernel to OSTD in the prototype. `LoggingOff` indicates that the global level prevents enabling a site. The kernel maps it to `EPERM`.
 
 ```rust
-pub fn sites() -> &'static [LogSite];
-pub fn set_all_printing(enabled: bool) -> Result<(), LoggingOff>;
-pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
+pub fn sites() -> impl ExactSizeIterator<Item = &'static LogSite>;
+pub fn update_all_flags(update: FlagUpdate) -> Result<(), LoggingOff>;
+pub fn update_flags(selected: &[&'static LogSite], update: FlagUpdate) -> Result<(), LoggingOff>;
 ```
 
 1. **procfs** checks permissions, copies the input, and passes it to the kernel's Dynamic Debug handler.
-2. **The kernel** parses the selectors and action, then scans the catalog for the intersection of file and line matches. Our `+p` command passes just the reference for line 30 and `true`.
+2. **The kernel** parses the selectors and action, then scans the catalog for the intersection of file and line matches. Our `+p` command passes just the reference for line 30 and `FlagUpdate::Add(DebugFlags::PRINT)`.
 3. **OSTD** checks the Off restriction and applies updates under the configuration lock. It encapsulates the state and patch addresses. The kernel needs no access to writable code pages.
 
-Commands without selectors call `set_all_printing()` directly, avoiding a temporary array of references to the whole catalog. Both paths update the same site state.
+Commands without selectors call `update_all_flags()` directly, avoiding a temporary array of references to the whole catalog. Both paths update the same site state.
 
 One command and a global level change share the same lock. Another writer can run between two commands in one write. Neither logging nor catalog reads take this lock. Readers may see a mix of old and new states during a batch. A call that already passed its check may finish logging after the site is disabled.
 
@@ -160,8 +180,9 @@ One command and a global level change share the same lock. Another writer can ru
 The important part of the expansion at line 30 looks like this, omitting the declaration and record metadata.
 
 ```rust
-if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
-    write_record(format_args!("raw_fd = {}", raw_fd));
+let flags = SITE.flags();
+if flags.contains(DebugFlags::PRINT) {
+    write_record(flags, format_args!("raw_fd = {}", raw_fd));
 }
 ```
 
@@ -177,7 +198,7 @@ The developer might change a switch twice while the syscall runs repeatedly. The
 | Enabled | `+p` replaces the NOP with a JMP | Jump to the log path, record `raw_fd`, and continue |
 | Disabled again | `-p` restores the NOP | Skip logging |
 
-Each logical site has an independent static key. Inlining can produce several instruction locations for one key. Under the configuration lock, OSTD should identify keys whose print bit changes, submit all affected locations together through the proposed `code_patch::apply_patches` API in [#4122], and publish the catalog state after success. One module-wide change can then share one CPU synchronization.
+An enabled branch reads the flags once for both the print decision and formatting. Formatting-only changes require no patch. Each logical site has an independent static key. Inlining can produce several instruction locations for one key. Under the configuration lock, OSTD should identify keys whose print bit changes, submit all affected locations together through the proposed `code_patch::apply_patches` API in [#4122], and publish the catalog state after success. One module-wide change can then share one CPU synchronization.
 
 Integration requires two guarantees.
 
@@ -205,7 +226,7 @@ With two vCPUs, enabling one static branch cost about 7.3 times as much as enabl
 
 Linux also accepts bare `+p` and `-p`. Without a `class` selector, Linux matches the default class only. Sites assigned to a named class require a separate query. Asterinas initially has no classes.
 
-Linux records calls such as `pr_debug()` in `_ddebug` descriptors. It uses static branches with jump labels and checks flags otherwise. Asterinas adopts the control path, selector intersection, ordered execution, and flag operations. Scripts must account for different catalog columns, Rust module paths, and permissions. Function, format, class, line range, general glob, and additional output flag support are outside the initial scope.
+Linux records calls such as `pr_debug()` in `_ddebug` descriptors. It uses static branches with jump labels and checks flags otherwise. Asterinas adopts the control path, selector intersection, ordered execution, and flag operations. Scripts must account for different catalog columns, Rust module paths, and permissions. Function, format, class, line range, and general glob support are outside the initial scope.
 
 ## Review and validation
 

@@ -1,10 +1,10 @@
 # Asterinas Dynamic Debug 实现与验证
 
-本文记录 [设计提案][proposal] 在 Asterinas [`daf30b923`][all-sites] 上的原型。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
+本文记录 [设计提案][proposal] 在 Asterinas [`442cc8b39`][flags] 上的原型。性能数据沿用此前构建，本轮只复测功能。文末的切换实验测量控制命令的延迟。后文保留此前的 ELF 地址、关闭路径吞吐和系统调用对照，便于区分不同版本的实验。
 
 ## 注册范围与日志路径
 
-在 `sys_fchdir` 里，`debug!("raw_fd = {}", raw_fd)` 紧挨着系统调用的入口。关闭这条日志时，普通的 Dynamic Debug 路径仍要调用 `LogSite::enabled()` 读取原子的 `PRINT` 标志。[#4122] 所讨论的 jump label，可以让这次判断在关闭时变成一条 NOP。启用日志的代价则移到修改配置时，由内核把 NOP 改写成一条跳转。
+在 `sys_fchdir` 里，`debug!("raw_fd = {}", raw_fd)` 紧挨着系统调用的入口。关闭这条日志时，普通的 Dynamic Debug 路径仍要调用 `LogSite::flags()` 读取原子的 `PRINT` 标志。[#4122] 所讨论的 jump label，可以让这次判断在关闭时变成一条 NOP。启用日志的代价则移到修改配置时，由内核把 NOP 改写成一条跳转。
 
 这次实验从 `aster_core::syscall::chdir` 开始。模块里只有两个 Debug 调用点，`sys_chdir` 记录路径，`sys_fchdir` 记录文件描述符。它们直接位于 syscall handler 中，因此可以围绕任务上下文审查改码期间的可达性。`ostd/src/log/mod.rs` 的 `__native_debug_site()` 用模块名限定范围。共享文件系统辅助函数、其他模块和非 x86_64 架构继续走原子标志路径。把范围扩展到共享代码之前，需要重新沿 NMI、机器检查、panic 和 IPI 回调等调用路径审查站点能否在改码期间执行。相关背景见 [设计提案][proposal]、[Asterinas runtime patching](appendix/asterinas-runtime-patching.md) 和 [Linux runtime patching](appendix/linux-runtime-patching.md)。
 
@@ -19,7 +19,7 @@ echo "-p" > /proc/dynamic_debug/control
 
 两条命令直接操作所有已登记的 `debug!` 站点，不改变全局日志级别。第二条命令会关闭原先单独开启的站点。处于 Off 时，尝试开启已登记站点返回 `EPERM`。
 
-此前解析器已经允许省略选择器。[`daf30b923`][all-sites] 将这种命令直接交给 OSTD 的 `set_all_printing()`，省去为整张目录收集站点引用的临时数组。它与全局 Off 共用更新逻辑，在配置锁内一次提交所有需要修改的静态分支，再更新目录。带选择器的命令仍走 `set_printing()`。
+无选择器命令直接调用 OSTD 的 `update_all_flags()`，省去为整张目录收集站点引用的临时数组。它与全局 Off 共用更新逻辑，在配置锁内一次提交所有需要修改的静态分支，再更新目录。带选择器的命令仍走 `update_flags()`。
 
 ### 从控制文件选中一条日志
 
@@ -33,13 +33,31 @@ grep -F 'chdir.rs:' "$control"
 echo 'line 30 file chdir.rs -p' > "$control"
 ```
 
-`module`、`file`、`line` 各最多出现一次，取交集，省略全部条件时选中所有站点。procfs 接受 `+p`、`-p`、`=p` 和 `=_`，其他动作返回 `EINVAL`。一次写入最多 4095 字节，多条命令以换行或分号分隔。出错后继续处理，最后返回最后一次错误。写入需要文件权限和初始用户命名空间的 `SYS_ADMIN`。
+`module`、`file`、`line` 各最多出现一次，取交集，省略全部条件时选中所有站点。每条命令以一个动作结尾，用 `+`、`-` 或 `=` 添加、删除或替换标志。未知字母返回 `EINVAL`。一次写入最多 4095 字节，多条命令以换行或分号分隔。出错后继续处理，最后返回最后一次错误。写入需要文件权限和初始用户命名空间的 `SYS_ADMIN`。
 
 编译期上限排除 Debug 时，宏生成长度为零的站点数组，既不占目录空间也不生成改码槽。否则数组包含一个描述符。启动时 OSTD 用同一个布尔值初始化原生分支和目录。之后 `set_max_level()` 在非 Off 级别之间切换时保留选择。Off 关闭全部站点，命中站点的开启命令返回 `EPERM`。离开 Off 后须重新开启。
 
+### 验证实际打印内容
+
+`debug!` 只在定义站点时采集模块、文件和行号。`LogSite::file()` 利用 OSDK 传入的 `OSDK_SOURCE_ROOT` 去掉项目根路径，外部绝对路径只保留文件名。目录、选择器和 `Record` 共用站点信息，无需改动调试符号。默认仅打印消息，原有 logger 继续输出时间戳和级别。
+
+在 x86_64 双 vCPU 的 release 内核上，纯原子版 `32eeb163a` 和静态分支版 `442cc8b39` 都运行了 `test/initramfs/src/regression/fs/procfs/dynamic_debug.c`。10 组共 63 项断言覆盖目录、标志组合、全量切换和错误处理。另在宿主执行 `python3 test/check_dynamic_debug.py <串口日志文件>`，按文件描述符逐条核对以下输出，避免只验证控制文件。两版均通过，双核并发切换探针都输出了 `SMP_JUMP_STRESS_PASS`。
+
+| 文件描述符 | 预期效果 |
+|---|---|
+| 98101 | `=p` 只打印 `raw_fd = 98101` |
+| 98102 | 增加模块前缀 `aster_core::syscall::chdir:` |
+| 98103 | 模块后追加 `sys_fchdir:kernel/core/src/syscall/chdir.rs:30:` |
+| 98104 | 清除模块和打印位后没有日志 |
+| 98105 | 重新开启后打印 `sys_fchdir:kernel/core/src/syscall/chdir.rs:30: raw_fd = 98105` |
+| 98106 | `=ptd` 输出线程 ID 和 1 到 12 个栈帧地址 |
+| 98107 | `=p` 清除所有附加字段 |
+
+`f` 通过 Rust 类型名推断函数名。`t` 在中断和无用户线程时分别显示 `<intr>` 和 `<kernel>`。`d` 只在开中断的任务上下文中回溯，其他情况下显示 `[stack unavailable]`。本轮串口检查覆盖用户线程路径。
+
 ## 原子 gate 与 x86_64 静态分支
 
-原子后端在每次经过站点时读取 `AtomicU8`，检查 `PRINT` 位。配置更新只需写入站点标志。静态分支后端把这次读取和判断移到配置更新时，调用路径由预留的五字节指令决定。宏可以用汇编预留空间，但编译器还得知道跳过去之后应该执行哪条 Rust 路径。`ostd/src/log/macros.rs` 中的关键部分是下面这段。外层会在 `enabled` 为真时构造并写入日志记录。
+原子后端在每次经过站点时读取 `AtomicU8`，检查 `PRINT` 位。配置更新只需写入站点标志。静态分支关闭时跳过原子读取，开启后读取一次标志，同时检查打印位和选择输出字段。仅调整格式不需要改写指令。宏可以用汇编预留空间，但编译器还得知道跳过去之后应该执行哪条 Rust 路径。`ostd/src/log/macros.rs` 中的关键部分是下面这段。外层会在 `enabled` 为真时构造并写入日志记录。
 
 ```rust
 'branch: {
@@ -123,7 +141,7 @@ ffffffff882dcf61:  49 89 fe              mov    %rdi,%r14
 
 现在可以拿同一条 `sys_fchdir` 记录来推导启用后的字节。x86 的 `JMP rel32` 以指令末尾为起点，所以位移是 `0xffffffff882dcf5e - (0xffffffff882dcbd5 + 5) = 0x384`。`ostd/src/static_key.rs` 的 `Patch::prepare` 把位移写成小端，得到 `e9 84 03 00 00`。这是按 ELF 地址和源码计算出的预期改码结果，上面的磁盘 ELF 仍显示初始 NOP。若输入 ELF 的槽位已经是 JMP，OSDK 会倒过来按这个算法解析目标并与表项比对。
 
-表里还有第三个字段。用户通过 procfs 修改 Debug 站点时，`set_printing()` 在 `LOG_CONFIG_LOCK` 下用 key 地址匹配选中的 `LogSite`，只为打印位发生变化的原生站点准备补丁。这样一次设置可以和普通站点沿用相同的配置接口，只有表中匹配的原生站点需要准备机器码。运行期的 `Patch::prepare()` 检查槽和目标在正文范围内，并核对旧字节为 NOP 或这条记录对应的 JMP；旧字节已经符合设置时可以跳过写入。
+表里还有第三个字段。用户通过 procfs 修改 Debug 站点时，`update_flags()` 在 `LOG_CONFIG_LOCK` 下用 key 地址匹配选中的 `LogSite`，只为打印位发生变化的原生站点准备补丁。这样一次设置可以和普通站点沿用相同的配置接口，只有表中匹配的原生站点需要准备机器码。运行期的 `Patch::prepare()` 检查槽和目标在正文范围内，并核对旧字节为 NOP 或这条记录对应的 JMP；旧字节已经符合设置时可以跳过写入。
 
 五字节写入期间，其他 CPU 也可能正在执行系统调用。任务上下文里的 `update()` 先准备补丁，再通过 IPI 让其他 CPU 进入 `park()`。从源码中的计数和释放顺序可以看出两个等待各有什么用。`park()` 先增加 `PARKED`，再等待 `RELEASE`。发起 CPU 等到计数达到远端 CPU 数量，屏蔽本地 IRQ，完成写入并执行 CPUID，然后发布 `RELEASE`。远端观察到释放后也执行 CPUID，最后减少 `PARKED`。发起方等计数回到零才返回。启动阶段另有 `init_on_bsp()`，这时 AP 尚未启动，系统调用也尚未开放，因此可以直接修改槽位。
 
@@ -291,7 +309,7 @@ macro_rules! gate_loop {
 
 两个模块展开出的循环结构相同。各条 `debug!` 看到的 `module_path!()` 分别以 `gate_bench::atomic` 和 `gate_bench::branch` 结尾。对于 `atomic` 模块，`__native_debug_site(module_path!())` 在编译期返回 `false`，所以 `if const` 直接选中 `else { __SITE.first().is_some_and(LogSite::enabled) }`。这就是实验选择原子后端的全部条件。这里的 `false` 是后端选择结果，站点的开关状态仍由运行期的 `PRINT` 位决定。
 
-计时前，guest 脚本通过 procfs 把原子组的 `PRINT` 位清零。计时中每次经过站点，`LogSite::enabled()` 仍会读取原子状态并检查该位，随后跳过格式化和日志写出。静态分支组在同一位置经过五字节 NOP。计时器分别运行两个模块的 `run()`，测的是整个循环中批量经过关闭站点的吞吐，包含循环开销。后端选择本身已在编译期完成。
+计时前，guest 脚本通过 procfs 把原子组的 `PRINT` 位清零。计时中每次经过站点，`LogSite::flags()` 仍会读取原子状态并检查该位，随后跳过格式化和日志写出。静态分支组在同一位置经过五字节 NOP。计时器分别运行两个模块的 `run()`，测的是整个循环中批量经过关闭站点的吞吐，包含循环开销。后端选择本身已在编译期完成。
 
 ### 比较基线与指标
 
@@ -512,3 +530,5 @@ done
 [gate-recheck]: implementation/gate-recheck.csv
 [revision]: https://github.com/os-checker/asterinas/commit/3f04acf62620b1188aa0ba4f29fccdd6af9e0b1d
 [all-sites]: https://github.com/os-checker/asterinas/commit/daf30b923c0fcfa5f7a6c47be2d50b15f694d350
+
+[flags]: https://github.com/os-checker/asterinas/commit/442cc8b39370f20a7b40bed8ed23040867dde251

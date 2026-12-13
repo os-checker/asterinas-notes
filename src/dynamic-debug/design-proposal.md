@@ -24,8 +24,8 @@ grep -F 'chdir.rs:' "$control"
 下面是按该版本源码示意的目录。每行依次列出站点编号、文件和行号、Rust 模块路径及当前标志。
 
 ```text
-122 /asterinas/kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
-121 /asterinas/kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
+122 kernel/core/src/syscall/chdir.rs:15 aster_core::syscall::chdir =_
+121 kernel/core/src/syscall/chdir.rs:30 aster_core::syscall::chdir =_
 ```
 
 第 15 行记录 `chdir` 的路径，第 30 行记录 `fchdir` 的文件描述符。两者都处于关闭状态（`=_`）。只打开第 30 行即可。
@@ -73,7 +73,7 @@ echo "-p" > /proc/dynamic_debug/control
 ```text
 command  := { selector } action
 selector := "module" pattern | "file" pattern | "line" number
-action   := "+p" | "-p" | "=p" | "=_"
+action   := ("+" | "-" | "=") [pmfsltd_]+
 number   := [0-9]+
 ```
 
@@ -93,7 +93,25 @@ number   := [0-9]+
 
 ### 开关与全局级别
 
-首期只支持打印标志 `p`。`+p` 添加打印位，`-p` 清除打印位，`=p` 和 `=_` 分别把整个标志集合替换为仅打印和空集。命令直接修改当前状态，不保存匹配规则。例如先开启整个模块，再关闭第 15 行，重新开启模块就会再次打开第 15 行。
+只有 `p` 决定是否打印。沿用 Linux 的默认行为，所有附加字段都默认关闭。启动时允许 Debug 的站点初始为 `=p`，其余为 `=_`。时间戳和级别仍由 logger 输出。
+
+| 标志 | 作用 |
+|---|---|
+| `p` | 求值参数并打印消息 |
+| `m` | 添加 Rust 模块路径 |
+| `f` | 添加所在函数名，原型根据 Rust 类型名推断，可能不精确 |
+| `s`、`l` | 分别添加源码路径和行号，可独立开关 |
+| `t` | 添加线程 ID，中断上下文显示 `<intr>`，无用户线程时显示 `<kernel>` |
+| `d` | 在开中断的任务上下文中追加最多 12 个栈帧地址，其他情况显示 `[stack unavailable]` |
+
+`+` 添加标志，`-` 删除标志，`=` 替换整个集合。目录按 `pmfsltd` 排列，`_` 表示空位，重复字母只生效一次。每条命令只接受一个动作。要去掉模块名、开启打印并保留其他字段，可以连续写两条命令。
+
+```sh
+echo "$site =mfsl" > "$control"
+echo "$site -m; $site +p" > "$control"
+```
+
+此时第 30 行显示 `=pfsl`。调用 `fchdir(98105)` 会输出 `sys_fchdir:kernel/core/src/syscall/chdir.rs:30: raw_fd = 98105`。单独执行 `-p` 或切换到全局 Off 都保留格式选项。用 `=p` 恢复只打印消息，用 `=_` 清空所有标志。
 
 建议保留编译期裁剪和启动时的全局日志选择，同时让开发者在运行中单独调整站点。
 
@@ -121,11 +139,11 @@ number   := [0-9]+
 
 ```text
 module aster_core::syscall::chdir +p
-file chdir.rs +m
+file chdir.rs +x
 file chdir.rs line 15 -p
 ```
 
-第一条打开两个站点，第二条因不支持 `+m` 失败，第三条关闭第 15 行。若没有其他写者，尽管 `write()` 返回 `EINVAL`，第 30 行仍然开启。此时可以回读目录确认结果。
+第一条打开两个站点，第二条因不支持 `+x` 失败，第三条关闭第 15 行。若没有其他写者，尽管 `write()` 返回 `EINVAL`，第 30 行仍然开启。此时可以回读目录确认结果。
 
 ## 从目录到调用点
 
@@ -135,6 +153,8 @@ file chdir.rs line 15 -p
 
 OSTD 的 `debug!` 宏为每个保留的调用点定义一个静态 `LogSite`，包含 `module_path!()`、`file!()`、`line!()` 和一个初始清零的 `AtomicU8`。链接脚本保留 `.log_sites` 段，OSTD 根据段边界提供只读目录。启动时在开放控制接口之前初始化打印位。
 
+宏只采集一次源码位置，目录、文件选择器和日志记录共用站点元数据。OSDK 提供项目根目录，站点将项目内的绝对路径转成相对路径，其他绝对路径只取文件名，已有相对路径保持不变。
+
 这种方式允许在第一次调用 `fchdir` 之前就打开日志。若改为首次执行时登记，第一次失败可能已经错过。代价是每个保留的站点都占用静态空间。需要在最终 ELF 中检查段对齐、记录连续性以及优化后站点与执行位置的对应关系。
 
 ### 配置时按命令提交更新
@@ -142,16 +162,16 @@ OSTD 的 `debug!` 宏为每个保留的调用点定义一个静态 `LogSite`，�
 原型通过以下安全接口连接 kernel 和 OSTD。`LoggingOff` 表示当前全局级别禁止开启站点，kernel 将它映射为 `EPERM`。
 
 ```rust
-pub fn sites() -> &'static [LogSite];
-pub fn set_all_printing(enabled: bool) -> Result<(), LoggingOff>;
-pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), LoggingOff>;
+pub fn sites() -> impl ExactSizeIterator<Item = &'static LogSite>;
+pub fn update_all_flags(update: FlagUpdate) -> Result<(), LoggingOff>;
+pub fn update_flags(selected: &[&'static LogSite], update: FlagUpdate) -> Result<(), LoggingOff>;
 ```
 
 1. **procfs** 检查权限并复制输入，把命令交给 kernel 的 Dynamic Debug 模块。
-2. **kernel** 解析条件和动作，遍历只读目录，取文件与行号条件的交集。示例中的 `+p` 只提交第 30 行的站点引用和 `true`。
+2. **kernel** 解析条件和动作，遍历只读目录，取文件与行号条件的交集。示例中的 `+p` 只提交第 30 行的站点引用和 `FlagUpdate::Add(DebugFlags::PRINT)`。
 3. **OSTD** 在配置锁内检查 Off 限制并更新站点。站点状态和后续改码所需的地址都由 OSTD 封装，kernel 无需接触可写代码页。
 
-无选择器命令直接调用 `set_all_printing()`，无需为整张目录创建临时引用数组。两种更新路径共用同一份站点状态。
+无选择器命令直接调用 `update_all_flags()`，无需为整张目录创建临时引用数组。两种更新路径共用同一份站点状态。
 
 一次命令和全局级别变更共用一把配置锁。其他写者可以在同一次写入的两条命令之间插入更新。日志执行和目录读取不取该锁，因此批量更新期间可能看到部分站点已改变。已经通过开关的日志也可能在关闭后才输出。
 
@@ -160,8 +180,9 @@ pub fn set_printing(sites: &[&'static LogSite], enabled: bool) -> Result<(), Log
 第 30 行展开后的主要逻辑如下，省略了站点声明和记录元数据。
 
 ```rust
-if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
-    write_record(format_args!("raw_fd = {}", raw_fd));
+let flags = SITE.flags();
+if flags.contains(DebugFlags::PRINT) {
+    write_record(flags, format_args!("raw_fd = {}", raw_fd));
 }
 ```
 
@@ -177,7 +198,7 @@ if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
 | 开启 | `+p` 将 NOP 换成 JMP | 跳到日志路径，记录 `raw_fd` 后继续 |
 | 再次关闭 | `-p` 恢复 NOP | 跳过日志路径 |
 
-每个逻辑站点关联一个独立的 static key。内联等优化可能让同一个 key 对应多个指令位置。OSTD 应在配置锁内找出打印位发生变化的 key，把所有相关位置作为一批交给 [#4122] 的 `code_patch::apply_patches`，成功后再更新目录。这样一次模块级开关可以共用一次 CPU 同步。
+开启的分支读取一次标志，同时判断是否打印和选取输出字段。仅修改格式无需改码。每个逻辑站点关联一个独立的 static key。内联等优化可能让同一个 key 对应多个指令位置。OSTD 应在配置锁内找出打印位发生变化的 key，把所有相关位置作为一批交给 [#4122] 的 `code_patch::apply_patches`，成功后再更新目录。这样一次模块级开关可以共用一次 CPU 同步。
 
 接入静态分支有两个前提。
 
@@ -205,7 +226,7 @@ if SITE.state.load(Ordering::Relaxed) & PRINT != 0 {
 
 Linux 也支持无选择器的 `+p` 和 `-p`。省略 `class` 时只匹配默认类别，显式分类的站点需要单独选择。Asterinas 首期没有类别划分。
 
-Linux 用 `_ddebug` 描述符记录 `pr_debug()` 等调用点，有 jump label 支持时使用静态分支，否则检查标志。Asterinas 沿用控制路径、条件取交集、按序执行和标志操作。脚本需要适配目录列、Rust 模块路径及权限约束。首期不接受函数、格式串、class、行号范围、一般 glob 和附加输出标志。
+Linux 用 `_ddebug` 描述符记录 `pr_debug()` 等调用点，有 jump label 支持时使用静态分支，否则检查标志。Asterinas 沿用控制路径、条件取交集、按序执行和标志操作。脚本需要适配目录列、Rust 模块路径及权限约束。首期不接受函数、格式串、class、行号范围、一般 glob。
 
 ## 评审与验证重点
 
