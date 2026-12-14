@@ -1,6 +1,7 @@
 # Summary
 
 - [首页](./index.md)
+- [debugfs 设计提案](./debugfs/design-proposal.md)
 - [Dynamic Debug]()
   - [设计提案](./dynamic-debug/design-proposal.md)
   - [Design Proposal (English)](./dynamic-debug/design-proposal-EN.md)
