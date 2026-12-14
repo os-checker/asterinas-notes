@@ -1,5 +1,7 @@
 # Asterinas Runtime Patching
 
+[Dynamic Debug 提案][proposal] 使用 `fchdir` 说明静态分支的用途。当前[实验原型][implementation] 只在 x86_64 的两个系统调用站点使用专用改码路径。下文中的 `ostd::code_patch` 是通用接口提议。
+
 ## Asterinas 提案与 Linux 实现
 
 假设收包路径默认关闭调试日志。普通写法需要在每次收包时读取开关，再决定是否输出。Linux 的静态分支把这个决定移到配置更新时。关闭时，CPU 执行一条 NOP 后继续收包。启用时，内核把同一位置的 NOP 换成跳转，之后经过这里的 CPU 就会进入调试代码。Asterinas 在 [#4122] 中提出用相似的方式实现静态分支。
@@ -324,3 +326,6 @@ Dynamic Debug 只需要静态分支。每个源码日志站点拥有自己的 ke
 [Rust 内联汇编]: https://doc.rust-lang.org/reference/inline-assembly.html
 [GCC Extended Asm]: https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html
 [x86_64 运行期写入与同步]: #x86_64-运行期写入与同步
+
+[proposal]: ../design-proposal.md
+[implementation]: ../implementation.md
