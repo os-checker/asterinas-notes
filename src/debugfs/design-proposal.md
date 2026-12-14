@@ -84,9 +84,13 @@ debugfs 根目录归 root 所有，权限为 `0700`，子目录为 `0755`，示�
 
 首版对齐 [Linux debugfs][linux-fs] 的文件系统类型、常用挂载路径及按文件分发读写的模型。暂不提供挂载选项 `uid`、`gid`、`mode`，也不支持动态删除、嵌套注册和标量辅助接口。调试文件的具体内容由各子系统定义。
 
-验收时在独立 guest 中运行上面的示例，再让两个入口分别执行相同的 Dynamic Debug 回归。验证目录遍历、偏移读取、非法输入、超长写入和非特权访问。卸载期间通过 procfs 改变标志，重新挂载后核对变化。最后从串口检查开启、关闭和再次开启时实际产生的 `raw_fd` 消息，避免只验证目录显示。两次回归分别保存日志，避免同一批文件描述符被重复计数。
+验收时在独立 guest 中运行上面的示例，再让两个入口分别执行相同的 Dynamic Debug 回归。验证目录遍历、偏移读取、非法输入、超长写入和非特权访问。卸载期间通过 procfs 改变标志，重新挂载后核对变化。最后从串口检查开启、关闭和再次开启时实际产生的 `raw_fd` 消息，避免只验证目录显示。
 
-原型的 `test/check_debugfs.sh` 在 guest 内运行，参数为 `dynamic_debug` 回归程序路径。脚本负责挂载、双向检查、重挂和卸载，并通过 `TEST_DEBUGFS=1` 选择 debugfs。另一次启动直接运行同一程序，默认使用 procfs。宿主分别执行 `python3 test/check_dynamic_debug.py <日志文件>` 核对输出。权限用例还会先打开控制文件，再降权并尝试写入，以验证回调拒绝通过继承的描述符绕过权限检查。
+在 `make run_kernel AUTO_TEST=regression` 中，guest 和宿主分别负责以下检查。
+
+1. **guest 先测 procfs。** `fs/run_test.sh` 运行 `./procfs/dynamic_debug`。权限用例先打开控制文件，再降权并尝试写入，验证回调会拒绝通过继承的描述符修改配置。
+2. **guest 再测 debugfs。** `fs/debugfs/dynamic_debug.sh` 验证挂载权限、双向读写和重挂，然后设置 `TEST_DEBUGFS=1` 复用同一份 C 用例。脚本退出时卸载 debugfs。
+3. **宿主检查实际输出。** guest 回归成功后，Makefile 执行 `python3 test/check_dynamic_debug.py qemu.log --backend both`。两轮分别使用 98101 至 98107 和 98201 至 98207，因而可以共用一份日志。每轮第四次调用必须静默，其他六条消息的顺序和字段必须匹配。任一轮缺失、重复或输出不符都使任务失败。
 
 [#4465]: https://github.com/asterinas/asterinas/issues/4465
 [#4479]: https://github.com/asterinas/asterinas/pull/4479
