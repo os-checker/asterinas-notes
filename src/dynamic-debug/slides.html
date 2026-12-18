@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asterinas Dynamic Debug · 从一条日志到逐点控制</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101c32;color:#142743;font: 22px/1.55 system-ui,"Noto Sans CJK SC",sans-serif}
+main{width:1280px;height:720px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--scale,1));transform-origin:center}
+section{position:absolute;inset:0;background:#f6f8fc;padding:62px 78px 76px;display:none;flex-direction:column;justify-content:center}
+section.active{display:flex}header,footer{position:absolute;left:78px;right:78px;display:flex;align-items:center;justify-content:space-between;font:600 16px/1.5 monospace;letter-spacing:1px}
+header{top:30px;color:#375379}header:before{content:"✳  ASTERINAS   /   DYNAMIC DEBUG";white-space:pre;color:#1657d5}
+footer{bottom:18px;color:#50637c;font-size:15px;letter-spacing:0}nav{display:flex;align-items:center;gap:17px}
+button{font:inherit;color:inherit;background:none;border:1px solid #97a9c3;border-radius:6px;padding:5px 14px;cursor:pointer}
+button:hover,button:focus-visible{background:#185be0;color:white}button:disabled{opacity:.35;cursor:default}
+h1,h2,h3,p,pre{margin:0}h1{font-size:80px;line-height:1.14;letter-spacing:-3px}h2{font-size:44px;line-height:1.3;letter-spacing:-1px;margin-bottom:23px}
+h3{font-size:25px;margin-bottom:10px}p+p{margin-top:15px}b,h3,a{color:#1657d5}code,pre,.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+code{font-size:.93em;color:#174bab}pre{background:#102747;color:#edf5ff;font-size:21px;line-height:1.58;padding:22px 26px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre em,.dark b{font-style:normal;color:#62eed1}small,.note{display:block;color:#50637c;font-size:18px;line-height:1.55}
+.row,.flow{display:flex;gap:26px;align-items:stretch}.row>* ,.flow>div{flex:1;min-width:0}.row{align-items:center}.flow{gap:38px}
+.flow>div,article{background:white;border-top:4px solid #2361dd;padding:22px;position:relative}
+.flow>div+div:before{content:"→";position:absolute;left:-34px;top:38%;font-size:30px;color:#1657d5}
+section> :is(pre,.flow,p,table,.row,article,.note,aside)+:is(pre,.flow,p,table,.row,article,.note,aside){margin-top:23px}
+aside{background:#dbf5f0;border-left:5px solid #008574;padding:14px 21px;color:#065d56;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:21px}td,th{text-align:left;padding:12px 16px;border-bottom:1px solid #ccd7e7}th{background:#e3ebfa;color:#254573;font-size:18px}td:first-child{font-weight:600;white-space:nowrap}
+.dark{background:#0a2246;color:white}.dark header,.dark footer,.dark header:before,.dark small{color:#bcd3f5}.dark pre{background:#143461;border-left:4px solid #62eed1}
+.big{font:700 55px/1.4 monospace;color:#145bdd}.bar{height:25px;background:#225bd8;margin:7px 0 18px}.green{background:#008574}
+section[data-topic="操作演示"]>table td{padding:8px 16px}
+section[data-topic="实现 · 写入"] pre{font-size:18px}
+section[data-topic="输出格式"] td:first-child{width:100px}
+#progress{position:absolute;bottom:0;height:5px;background:#29c7b2;transition:width .2s}
+dialog{width:min(860px,95vw);border:0;border-radius:12px;color:inherit}dialog::backdrop{background:#061732c9}dialog button{font-size:17px;text-align:left;width:100%;border:0}dialog form{text-align:right}
+@media screen{body{overflow:clip}main{position:fixed}}
+@page{size:1280px 720px;margin:0}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}main{position:static;transform:none;height:auto}section,section.active{position:relative;width:1280px;height:720px;display:flex;break-after:page}nav button,dialog,#progress{display:none!important}}
+</style>
+<main>
+<section class="dark" data-topic="设计与实现" data-source="← → 翻页　·　M 目录　·　F 全屏　·　Ctrl / ⌘ + P 导出 PDF">
+<h1>Asterinas<br><b>Dynamic Debug</b></h1>
+<p style="font-size:32px;margin:26px 0 40px">保持全局 Info，如何只打开 fchdir 的一条日志？</p>
+<pre>$ echo '<em>file chdir.rs line 30 +p</em>' > /proc/dynamic_debug/control</pre>
+</section>
+<section data-topic="问题定位" data-source="基线 82be03a4d　·　kernel/core/src/syscall/chdir.rs　·　#2941">
+<h2>排查 fchdir 失败，先看传入的文件描述符</h2>
+<p>同一个 Rust 模块里有两处 <code>debug!</code>。每一处宏调用称为一个<b>站点（LogSite）</b>。</p>
+<pre>15   // sys_chdir
+     debug!("path = {:?}", path_name);
+
+<em>30   // sys_fchdir
+     debug!("raw_fd = {}", raw_fd);</em></pre>
+<div class="row"><div><h3>基线的全局过滤</h3>调到 Debug 会同时打开 systemd 等后台进程的系统调用日志。事后 grep 时，内核已经付出了格式化和输出的成本。</div>
+<div><h3>期望的逐点控制</h3>只在复现期间打开第 30 行，保持第 15 行关闭。所有进程经过第 30 行都会打印，选择范围由源码位置决定。</div></div>
+</section>
+<section data-topic="操作演示" data-source="离线模拟　·　点击动作观察目录与日志变化，初始全局级别为 Info">
+<h2>先查目录，再开启、复现和关闭</h2>
+<pre>control=/proc/dynamic_debug/control
+grep -F 'chdir.rs:' "$control"
+site='file chdir.rs line 30'
+echo "$site +p" > "$control"    <em># 复现后用 -p 关闭</em></pre>
+<table><thead><tr><th>编号</th><th>源码位置</th><th>Rust 模块</th><th>标志</th></tr></thead>
+<tbody class="mono"><tr><td>122</td><td>kernel/core/src/syscall/chdir.rs:15</td><td>aster_core::syscall::chdir</td><td>=_</td></tr>
+<tr><td>121</td><td>kernel/core/src/syscall/chdir.rs:30</td><td>aster_core::syscall::chdir</td><td><b id="flag">=_</b></td></tr></tbody></table>
+<p><button id="on">① 写入 +p</button>　<button id="run">② 调用 fchdir(98105)</button>　<button id="off">③ 写入 -p</button></p>
+<aside id="output" aria-live="polite">control 显示站点状态。实际消息由内核 logger 输出。</aside>
+</section>
+<section data-topic="总体设计" data-source="design-proposal.md　·　一条日志如何受控">
+<h2>目录负责定位，调用点只检查自己的开关</h2>
+<div class="flow"><div><h3>01　编译与链接</h3><pre>debug! → LogSite</pre><p style="margin-top:16px">宏记录源码位置。链接器汇集所有保留的站点，首次执行前就能查询。</p></div>
+<div><h3>02　写入配置</h3><pre>line 30 +p</pre><p style="margin-top:16px">kernel 解析并匹配条件。OSTD 更新命中站点的打印位。</p></div>
+<div><h3>03　执行系统调用</h3><pre>PRINT → logger</pre><p style="margin-top:16px">调用点直接引用同一个静态对象。只有开关打开才求值并生成记录。</p></div></div>
+</section>
+<section data-topic="Linux 对照" data-source="Linux 7.3-rc5　·　include/linux/dynamic_debug.h　·　lib/dynamic_debug.c">
+<h2>沿用 Linux 控制方式，按 Rust 源码定位</h2>
+<table><tr><th>机制</th><th>Linux</th><th>Asterinas 原型</th></tr>
+<tr><td>登记</td><td>pr_debug() 等生成 _ddebug<br>放入 __dyndbg 段</td><td>debug! 生成 LogSite<br>放入 .log_sites 段</td></tr>
+<tr><td>选点</td><td>支持 module、file、func、format、<br>line 范围和 class 等</td><td>module 对应 module_path!()<br>可与 file、单个 line 取交集</td></tr>
+<tr><td>批量修改</td><td>ddebug_exec_queries 按序执行<br>ddebug_change 更新匹配项</td><td>同样支持 +、-、=。省略条件时<br>覆盖全部登记站点，没有 class</td></tr>
+<tr><td>执行</td><td>DYNAMIC_DEBUG_BRANCH 根据<br>配置使用静态分支或标志检查</td><td>默认检查原子标志，x86_64 上<br>两个站点试用静态分支</td></tr></table>
+<p class="note">Linux 省略 class 时只匹配默认类别。迁移脚本还需核对目录列、模块名与写权限。</p>
+</section>
+<section data-topic="控制语法" data-source="kernel/core/src/fs/fs_impls/debugfs/command.rs　·　dynamic-debug">
+<h2>如何从同一模块的两条日志中选出一条？</h2>
+<pre>module aster_core::syscall::*   file chdir.rs   <em>line 30</em>   +p</pre>
+<table><tr><th>选择器</th><th>匹配对象</th><th>使用限制</th></tr>
+<tr><td>module</td><td>完整 Rust 模块路径或其前缀</td><td>两个函数共享模块，无法靠它区分</td></tr>
+<tr><td>file</td><td>文件名或完整路径精确匹配</td><td>末尾 * 只匹配完整路径的前缀</td></tr>
+<tr><td>line</td><td>从 1 开始的十进制 u32 行号</td><td>单用会命中其他文件的同一行</td></tr></table>
+<p>条件顺序任意，每种最多一次，末尾必须有一个动作。只支持末尾的单个 <code>*</code> 通配，不解析引号或转义。同一位置的多个站点会一起更新。</p>
+<aside>编号仅本次启动有效，行号也可能随构建变化。脚本应先读目录确认位置。</aside>
+</section>
+<section data-topic="输出格式" data-source="ostd/src/log/debug.rs　·　kernel/core/src/fs/fs_impls/debugfs/flags.rs">
+<h2>只有 p 控制打印，其余标志决定附加信息</h2>
+<div class="row"><div><pre>echo "$site =mfsl" > "$control"
+<em># =mfsl  尚未开启打印</em>
+
+echo "$site -m; $site +p" > "$control"
+<em># =pfsl  保留函数、文件与行号</em></pre><p style="margin-top:18px"><code>+</code> 添加，<code>-</code> 移除，<code>=</code> 整体替换。<br><code>-p</code> 保留格式，<code>=_</code> 清空所有位。</p></div>
+<table><tr><td>m / f</td><td>模块 / 函数名，后者由类型名推断，可能不精确</td></tr><tr><td>s / l</td><td>源码路径 / 行号，可独立设置</td></tr><tr><td>t</td><td>线程 ID，或 &lt;intr&gt;、&lt;kernel&gt;</td></tr><tr><td>d</td><td>开中断的任务上下文最多记录 12 帧地址，其他情况提示栈不可用</td></tr></table></div>
+<pre><em>sys_fchdir:kernel/core/src/syscall/chdir.rs:30:</em> raw_fd = 98105</pre>
+</section>
+<section data-topic="过滤语义" data-source="ostd/src/log/logger.rs　·　set_max_level / apply_update">
+<h2>全局级别设定初值，运行中保留逐点选择</h2>
+<table><tr><th>阶段或操作</th><th>对 debug! 站点的影响</th></tr>
+<tr><td>编译期排除 Debug</td><td>调用与描述符一并裁掉，运行中无法开启。</td></tr>
+<tr><td>启动时允许 Debug</td><td>默认 =p。以 Info 启动时默认 =_。</td></tr>
+<tr><td>运行中 Info ↔ Debug</td><td>保留打印位。Info 下 +p 生效，Debug 下 -p 也生效。</td></tr>
+<tr><td>进入 Off</td><td>清除所有打印位，保留格式。尝试开启匹配站点返回 EPERM。</td></tr>
+<tr><td>离开 Off</td><td>仍然关闭。需要全部开启时显式写入 +p，写入 -p 则全部关闭。</td></tr></table>
+<aside>通用 log!、第三方 log bridge 和 log_enabled! 仍看全局级别。在 debug! 外再包一层 log_enabled!(Level::Debug)，会挡住 Info 下已选中的站点。</aside>
+</section>
+<section data-topic="实现 · 登记" data-source="ostd/src/log/macros.rs　·　ostd/src/log/site.rs　·　代码简化展示">
+<h2>用链接段登记，第一次调用之前就能打开</h2>
+<pre>const KEEP: bool = STATIC_MAX_LEVEL.is_enabled(Level::Debug);
+#[used]
+#[unsafe(link_section = <em>".log_sites"</em>)]
+static SITE: [LogSite; KEEP as usize] =
+    [const { LogSite::new(module_path!(), file!(), line!()) }; KEEP as usize];</pre>
+<div class="flow"><div><h3>宏展开</h3>数组长度为 0 或 1。保留时，每条记录含模块、文件、行号和清零的 AtomicU8。</div>
+<div><h3>链接与枚举</h3>链接脚本保留该段。OSTD 根据边界提供 sites()，启动时初始化打印位。</div>
+<div><h3>统一源码位置</h3>借助 OSDK 提供的项目根目录规范化路径，目录、匹配与日志共用元数据。</div></div>
+<p class="note">静态空间随站点数增长。最终 ELF 需要检查记录对齐和连续性，避免优化后目录与调用点失去对应。</p>
+</section>
+<section data-topic="实现 · 文件系统" data-source="dynamic-debug @ d77784150　·　dynamic_debug-debugfs @ 746de5d36">
+<h2>两个文件系统入口共享一份状态</h2>
+<div class="row"><article><h3>dynamic-debug</h3><code>/proc/dynamic_debug/control</code><p style="margin-top:14px">复用已有 procfs。该分支的 <code>fs_impls/debugfs/</code> 存放命令与标志逻辑，尚未提供可挂载的 debugfs。</p></article>
+<article><h3>dynamic_debug-debugfs</h3><code>/sys/kernel/debug/dynamic_debug/control</code><p style="margin-top:14px">挂载后增加第二个入口。两端调用 <code>fs_impls/dynamic_debug.rs</code> 中的 read_control 和 write_control。</p></article></div>
+<pre>mount -t debugfs none /sys/kernel/debug
+echo 'file chdir.rs =pm' > /sys/kernel/debug/dynamic_debug/control
+grep 'chdir.rs:' /proc/dynamic_debug/control   <em># 两行都显示 =pm</em></pre>
+<aside>卸载 debugfs 后，procfs 仍可更新站点。重新挂载时，debugfs 读到最新标志。</aside>
+</section>
+<section data-topic="实现 · 写入" data-source="procfs/dynamic_debug.rs　·　execute_commands → Command::apply → ostd::log">
+<h2>kernel 负责选点，OSTD 负责修改执行状态</h2>
+<div class="flow"><div><h3>VFS 与控制文件</h3>文件权限 0644。写者还需在初始用户命名空间拥有 SYS_ADMIN。每次独立复制最多 4095 字节。</div>
+<div><h3>kernel 解析与匹配</h3>按换行或分号分隔命令，跳过空段与注释。遍历 sites()，收集符合全部条件的静态引用。</div>
+<div><h3>OSTD 提交</h3>在配置锁内检查 Off 限制，按动作更新标志。kernel 无需访问可写代码页。</div></div>
+<pre><em>file chdir.rs line 30 +p</em>  →  update_flags(&amp;selected, FlagUpdate::Add(DebugFlags::PRINT))
+<em>+p</em>                        →  update_all_flags(FlagUpdate::Add(DebugFlags::PRINT))</pre>
+<p class="note">全量更新省去临时引用数组。读目录可按偏移分段直到 EOF，写入忽略偏移，不拼接前一次片段。</p>
+</section>
+<section data-topic="实现 · 一致性" data-source="kernel/core/src/fs/fs_impls/debugfs/command.rs　·　ostd/src/log/logger.rs">
+<h2>一次写入可以部分成功，失败后要回读</h2>
+<p>假设最初两条日志都关闭，没有其他写者。一次 write() 按下列顺序执行。</p>
+<table><tr><th>命令</th><th>执行结果</th><th>第 15 行</th><th>第 30 行</th></tr>
+<tr><td><code>module aster_core::syscall::chdir +p</code></td><td>开启两处</td><td>=p</td><td>=p</td></tr>
+<tr><td><code>file chdir.rs +x</code></td><td>EINVAL，继续</td><td>=p</td><td>=p</td></tr>
+<tr><td><code>file chdir.rs line 15 -p</code></td><td>关闭路径日志</td><td>=_</td><td><b>=p</b></td></tr></table>
+<div class="row"><div><h3>错误如何返回</h3>超长或复制失败在执行前返回 E2BIG 或 EFAULT。开始执行后保留成功更新，返回最后一个错误。合法命令零命中也成功。</div>
+<div><h3>锁保护什么</h3>每条命令与全局级别变更串行化。命令之间允许其他写者插入。目录读取与日志执行不取配置锁，可能看到部分更新。</div></div>
+</section>
+<section data-topic="实现 · 原子开关" data-source="ostd/src/log/macros.rs → site.rs → debug.rs → logger.rs　·　简化逻辑">
+<h2>在构造日志参数前检查 PRINT</h2>
+<pre>let flags = site.flags();    <em>// AtomicU8::load(Relaxed)</em>
+if flags.contains(DebugFlags::PRINT) {
+    __write_debug(site, flags, marker,
+                  <em>format_args!("raw_fd = {}", raw_fd)</em>);
+}</pre>
+<div class="row"><div><h3>关闭时</h3>一次加载、位测试和条件跳转。参数表达式不会执行。标志只控制本次打印，不发布其他可变数据，因此可用 Relaxed。</div>
+<div><h3>开启时</h3>同一份标志快照决定打印和格式。记录直接交给已有 logger，避免全局 Info 再次过滤。已通过检查的消息可能在关闭后才输出。</div></div>
+<aside>如果延迟到 logger 收到 Record 才过滤，昂贵的参数表达式已经执行。</aside>
+</section>
+<section data-topic="优化 · x86_64" data-source="ostd/src/log/mod.rs　·　__native_debug_site　·　ostd/src/log/static_key.rs">
+<h2>让关闭的站点顺序经过一条五字节 NOP</h2>
+<div class="row"><div><h3>关闭　·　顺序执行</h3><pre>sys_fchdir
+  <em>0f 1f 44 00 00   NOP</em>
+  ↓
+  查找文件</pre></div><div><h3>开启　·　跳入日志路径</h3><pre>sys_fchdir
+  <em>e9 …   JMP rel32</em> → 读取标志
+  ↓                  检查 p 并输出
+  查找文件 ←─────────────┘</pre></div></div>
+<p><code>+p</code> 将 NOP 改为 JMP，<code>-p</code> 恢复 NOP。仅改格式无需改码。开启后仍复查打印位，因为指令槽和目录标志可能先后更新。</p>
+<aside>原型按模块限定范围，目前仅覆盖 sys_chdir 和 sys_fchdir。其他模块和非 x86_64 架构继续使用原子开关。</aside>
+</section>
+<section data-topic="优化 · 安全边界" data-source="ostd/src/log/static_key.rs　·　.code_patch_branches　·　#4122">
+<h2>配置锁能串行化写者，改码还需同步 CPU</h2>
+<div class="flow"><div><h3>构建时核验</h3>每条表项记录槽位、目标和 key 的相对偏移。OSDK 在 x86_64 release 最终 ELF 中核对指令边界与跳转目标。</div>
+<div><h3>准备一批补丁</h3>内联可能让一个 key 对应多个槽位。收集打印位变化涉及的全部位置，停驻前校验原指令并准备字节。</div>
+<div><h3>停驻与恢复</h3>发起 CPU 通过 IPI 停驻其他 CPU，批量写入，各 CPU 序列化指令流后恢复。补丁成功后更新目录。</div></div>
+<p><b>扩大范围前要证明执行安全。</b> 若 NMI、机器检查、panic 或补丁回调仍可到达站点，就保留原子路径。代码页权限由 OSTD 管理。</p>
+<aside>通用 code_patch::apply_patches 仍属提案。必须能从部分失败中恢复，避免目录状态与实际指令长期不一致。</aside>
+</section>
+<section data-topic="实验 · 关闭路径" data-source="implementation.md　·　Asterinas 内核中的 32 站点对照　·　历史实验">
+<h2>连续经过 32 个关闭站点，静态分支耗时更低</h2>
+<p>单 vCPU 上循环 200 万轮，每轮经过 32 个关闭的 debug!。用时间戳计数器（TSC）的计数差除以 6400 万，得到<b>每个站点的平均耗时</b>。计时期间不切换开关。</p>
+<table><tr><th>测量</th><th>原子开关（ticks/站点）</th><th>静态分支（ticks/站点）</th><th>静态分支 / 原子开关</th></tr>
+<tr><td>第一次启动</td><td>0.43285</td><td>0.08409</td><td>19.30%</td></tr>
+<tr><td>第二次启动</td><td>0.43485</td><td>0.08494</td><td>19.43%</td></tr>
+<tr><td>两次启动合并</td><td>0.43465</td><td>0.08420</td><td>19.42%</td></tr>
+<tr><td>独立复测</td><td>0.43693</td><td>0.10517</td><td>24.09%</td></tr>
+</table>
+<p class="note">同一 x86_64 release 内核，QEMU/KVM。每次启动各 21 对样本，独立复测另计。耗时取中位数，比值先逐对相除再取中位数。</p>
+<aside>两次启动合并后，静态分支组的循环耗时减少约 80.6%。单站点和完整 fchdir 均未观察到加速。</aside>
+</section>
+<section data-topic="实验 · 配置成本" data-source="implementation.md　·　切换站点的成本　·　单位为每次 write() 的 TSC ticks">
+<h2>切换日志开关时，原子开关写入更快</h2>
+<p>下表测量<b>每次写入控制文件的 TSC ticks</b>。原子开关只更新标志，静态分支还要改写指令并同步 CPU。</p>
+<table><tr><th>vCPU</th><th>站点数</th><th>原子开启</th><th>静态分支开启</th><th>原子关闭</th><th>静态分支关闭</th></tr>
+<tr><td>1</td><td>1</td><td>3,600</td><td>8,530</td><td>3,553</td><td>8,447</td></tr>
+<tr><td>1</td><td>32</td><td>7,253</td><td>11,914</td><td>7,204</td><td>12,138</td></tr>
+<tr><td>2</td><td>1</td><td><b>3,586</b></td><td><b>26,095</b></td><td>3,571</td><td>25,779</td></tr>
+<tr><td>2</td><td>32</td><td>7,429</td><td><b>29,471</b></td><td>7,414</td><td>29,691</td></tr></table>
+<p>双 vCPU 下，开启一个静态分支耗时约为原子的 7.3 倍。批量开启 32 处共用一次同步，比开启一处多花约 13%。对已开启的单站点重复写入仅需 3,939 ticks，无需停驻 CPU。</p>
+<p class="note">预热后取 21 批均值的中位数，每批每类 64 次。含权限、解析、匹配和更新。单点按模块与行号匹配，批量只按模块匹配。各配置仅启动一次，无法推断尾延迟。</p>
+</section>
+<section data-topic="验收与评审" data-source="test/initramfs/src/regression/fs/{procfs,debugfs}　·　test/check_dynamic_debug.py">
+<h2>先交付逐点控制，再决定静态分支覆盖范围</h2>
+<div class="row"><div><h3>用同一个场景验收两种后端</h3>
+<p>① 全局 Info 启动，首次调用前查到两条记录。</p>
+<p>② 只开第 30 行。执行 chdir 与 fchdir，确认只有 raw_fd 输出。</p>
+<p>③ 切到 Debug，确认第 15 行仍关闭。关闭第 30 行并验证参数不再求值。</p>
+<p>④ 覆盖 Off、权限、批量错误、双入口读写与并发更新。改码另测失败恢复。</p></div>
+<article><h3>评审需要决定的两件事</h3><p><b>全局级别</b>　是否接受运行时切换到 Debug 仍保留选择，改用显式 +p 开启全部站点？</p><p><b>稳定定位</b>　模块、文件和行号能否满足首期需求？如果脚本要跨构建复用，是否需要稳定的函数选择器？</p></article></div>
+<aside>建议以原子开关作为通用实现。仅在能证明改码安全、实际负载也有收益时扩大静态分支范围。</aside>
+</section>
+<section data-topic="资料索引" data-source="源码版本与实验记录分开列示　·　点击蓝色链接阅读原文">
+<h2>从设计结论回到源码</h2>
+<table><tr><th>资料</th><th>阅读入口</th></tr>
+<tr><td>设计与实验</td><td><a href="design-proposal.md">设计提案</a>　<a href="implementation.md">实现与测量</a>　<a href="../appendix/alternatives.md">备选方案</a>　<a href="roadmap.md">路线图</a></td></tr>
+<tr><td>背景与讨论</td><td><a href="https://github.com/asterinas/asterinas/issues/2941">#2941 日志控制</a>　<a href="https://github.com/asterinas/asterinas/issues/4122">#4122 静态分支</a>　<a href="https://github.com/os-checker/asterinas/pull/3">原型 PR</a></td></tr>
+<tr><td>dynamic-debug · d77784150</td><td>ostd/src/log/{macros,site,logger,debug,static_key}.rs<br>kernel/core/src/fs/fs_impls/{procfs,debugfs}/</td></tr>
+<tr><td>dynamic_debug-debugfs · 746de5d36</td><td>kernel/core/src/fs/fs_impls/dynamic_debug.rs<br>test/initramfs/src/regression/fs/debugfs/dynamic_debug.sh</td></tr>
+<tr><td>Linux · 7.3-rc5</td><td>include/linux/dynamic_debug.h　·　lib/dynamic_debug.c<br><a href="appendix/linux-dynamic-debug.md">Linux 调试机制</a>　<a href="appendix/linux-runtime-patching.md">运行期改码</a>　<a href="appendix/debugfs.md">DebugFS</a></td></tr></table>
+<p class="note">性能图表引用笔记中此前构建的结果。两个分支的提交号用于定位代码，未在这些提交上重新测量。</p>
+</section>
+<div id="progress"></div></main>
+<dialog><form method="dialog"><button>关闭目录 ×</button></form></dialog>
+<script>
+const $=s=>document.querySelector(s), pages=[...document.querySelectorAll('section')], menu=$('dialog')
+let current=0,enabled=false
+function resize(){document.documentElement.style.setProperty('--scale',Math.min(innerWidth/1280,innerHeight/720))}
+function go(n){location.hash=Math.max(1,Math.min(n,pages.length))}
+function show(){
+ current=Math.min(pages.length,Math.max(1,parseInt(location.hash.slice(1))||1))
+ pages.forEach((s,i)=>s.classList.toggle('active',i+1===current))
+ $('#progress').style.width=current/pages.length*100+'%'
+}
+pages.forEach((s,i)=>{
+ const header=document.createElement('header'),footer=document.createElement('footer'),item=document.createElement('button')
+ header.textContent=s.dataset.topic
+ footer.append(s.dataset.source)
+ const nav=document.createElement('nav')
+ nav.innerHTML='<button aria-label="上一页">←</button><button>目录</button>'+String(i+1).padStart(2,'0')+' / '+pages.length+'<button aria-label="下一页">→</button>'
+ const [prev,list,next]=nav.children
+ prev.disabled=i===0;next.disabled=i===pages.length-1
+ prev.onclick=()=>go(i);next.onclick=()=>go(i+2);list.onclick=()=>menu.showModal()
+ footer.append(nav);s.append(header,footer)
+ item.textContent=String(i+1).padStart(2,'0')+'　'+(s.querySelector('h2')?.textContent||'Asterinas Dynamic Debug')
+ item.onclick=()=>{menu.close();go(i+1)};menu.append(item)
+})
+function toggle(value){enabled=value;$('#flag').textContent=value?'=p':'=_';$('#output').textContent=value?'第 30 行已开启。下一次调用将产生消息。':'第 30 行已关闭。再次调用可验证输出。'}
+$('#on').onclick=()=>toggle(true);$('#off').onclick=()=>toggle(false)
+$('#run').onclick=()=>$('#output').textContent=enabled?'内核日志　raw_fd = 98105':'未产生新日志，打印位处于关闭状态。'
+addEventListener('keydown',e=>{
+ if(menu.open||e.ctrlKey||e.metaKey||e.altKey)return
+ switch(e.key.toLowerCase()){
+ case ' ':if(e.target.closest('button'))return
+ case 'arrowright':case 'pagedown':go(current+1);break
+ case 'arrowleft':case 'pageup':go(current-1);break
+ case 'home':go(1);break
+ case 'end':go(pages.length);break
+ case 'm':menu.showModal();break
+ case 'f':document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();break
+ default:return
+ }e.preventDefault()
+})
+if(/^https?:$/.test(location.protocol))document.querySelectorAll('a[href$=".md"]').forEach(a=>a.href=a.href.replace(/\.md$/,'.html'))
+addEventListener('resize',resize);addEventListener('hashchange',show);resize();show()
+</script></html>
