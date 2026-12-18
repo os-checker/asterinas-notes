@@ -209,9 +209,24 @@ The prototype uses a dedicated patcher only for `sys_chdir` and `sys_fchdir`. OS
 
 ### Execution and configuration costs
 
-We compared both backends in the same x86_64 release kernel under QEMU/KVM. On one vCPU, a loop traversing 32 consecutive disabled sites with static branches took 19.4% of the atomic loop's time in an earlier experiment and 24.1% in a repeat, using the median paired ratio. Neither the single-site microbenchmark nor the end-to-end `fchdir` test showed a speedup.
+#### Cost of executing code with logging disabled
 
-The table gives timestamp counter (TSC) ticks per control file `write()`. After warm-up, each configuration ran 21 batches of 64 operations per action. We report the median batch mean. Timing includes permission checks, parsing, matching, and updates. It excludes opening the file and reading back the catalog.
+On one QEMU/KVM vCPU, we timed two loops in the same x86_64 release kernel. Each loop ran 2 million iterations over 32 disabled `debug!` sites. We divided the elapsed timestamp counter (TSC) ticks by 64 million site visits. This includes loop overhead and excludes configuration writes.
+
+| Measurement | Atomic (ticks/site) | Static branch (ticks/site) | Static / atomic |
+|---|---:|---:|---:|
+| Boot 1 | 0.43285 | 0.08409 | 19.30% |
+| Boot 2 | 0.43485 | 0.08494 | 19.43% |
+| Both boots combined | 0.43465 | 0.08420 | 19.42% |
+| Separate repeat | 0.43693 | 0.10517 | 24.09% |
+
+Each boot provided 21 paired samples. We report the median for each backend and the median of the pairwise ratios. The [two boots][gate-data] together gave 42 pairs. The [separate repeat][gate-repeat] contributed another 21 pairs, excluded from the combined row.
+
+The atomic loop loads and tests a flag at each site. The static branch loop executes a NOP instead. Across the two boots, the static branch loop took **80.6% less time**. Neither the single-site microbenchmark nor the end-to-end `fchdir` test showed a speedup.
+
+#### Cost of changing the configuration
+
+Here we measure **TSC ticks per write to the control file**. Atomic updates only change flags. Switching a static branch also requires patching instructions and synchronizing CPUs, so the write takes longer. After warm-up, each configuration ran 21 batches of 64 operations per action. We report the median batch mean. Timing includes permission checks, parsing, matching, and updates. It excludes opening the file and reading back the catalog.
 
 | vCPUs | Sites | Atomic enable | Branch enable | Atomic disable | Branch disable |
 |---:|---:|---:|---:|---:|---:|
@@ -240,3 +255,5 @@ The opening example provides an acceptance test for either backend. Boot at Info
 [prototype]: https://github.com/os-checker/asterinas/pull/3
 [linux-dyndbg]: https://docs.kernel.org/admin-guide/dynamic-debug-howto.html
 [implementation]: implementation.md
+[gate-data]: implementation/kernel-gate-samples.csv
+[gate-repeat]: implementation/gate-recheck.csv

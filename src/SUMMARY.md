@@ -3,6 +3,7 @@
 - [首页](./index.md)
 - [debugfs 设计提案](./debugfs/design-proposal.md)
 - [Dynamic Debug]()
+  - [设计与实现（幻灯片）](./dynamic-debug/presentation.md)
   - [设计提案](./dynamic-debug/design-proposal.md)
   - [Design Proposal (English)](./dynamic-debug/design-proposal-EN.md)
   - [Roadmap](./dynamic-debug/roadmap.md)
