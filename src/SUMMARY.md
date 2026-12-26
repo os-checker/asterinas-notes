@@ -2,6 +2,10 @@
 
 - [首页](./index.md)
 - [在 Asterinas 上测试 Codex](./codex-testing.md)
+  - [构建、复跑与单例筛选](./codex-testing/run.md)
+  - [首批 12 个用例与上游分类](./codex-testing/initial.md)
+  - [补测明细](./codex-testing/cases.md)
+  - [跟踪表之外的原始诊断](./codex-testing/diagnostics.md)
 - [debugfs 设计提案](./debugfs/design-proposal.md)
 - [Dynamic Debug]()
   - [设计与实现（幻灯片）](./dynamic-debug/presentation.md)

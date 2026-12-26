@@ -1,0 +1,1980 @@
+2026-12-26  Asterinas 565f8b6 / Codex rust-v0.166.0
+原镜像补测输出摘录。方括号编号、选择器和退出码为索引。已去除 ANSI 控制序列、重复摘要和首尾空白。005 的跳过信息见对照日志摘录。
+
+[001] codex-linux-sandbox proxy_lifecycle::tests::rejects_listener_bound_to_all_interfaces (exit 100)
+running 1 test
+    test proxy_lifecycle::tests::rejects_listener_bound_to_all_interfaces ... FAILED
+
+    failures:
+
+    failures:
+        proxy_lifecycle::tests::rejects_listener_bound_to_all_interfaces
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 161 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: Os { code: 99, kind: AddrNotAvailable, message: "Cannot assign requested address" }
+
+
+[002] codex-linux-sandbox proxy_lifecycle::tests::transferred_listener_survives_sender_close_and_is_cloexec (exit 100)
+running 1 test
+    test proxy_lifecycle::tests::transferred_listener_survives_sender_close_and_is_cloexec ... FAILED
+
+    failures:
+
+    failures:
+        proxy_lifecycle::tests::transferred_listener_survives_sender_close_and_is_cloexec
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 161 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'proxy_lifecycle::tests::transferred_listener_survives_sender_close_and_is_cloexec' (227) panicked at linux-sandbox/src/proxy_lifecycle_tests.rs:37:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+         127.0.0.1:32768,
+         FdFlags(
+    <        0x0,
+    >        CLOEXEC,
+         ),
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[003] codex-linux-sandbox::all suite::managed_proxy::proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritance (exit 100)
+running 1 test
+    test suite::managed_proxy::proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritance ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritance
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::proc_mount_denial_preserves_legacy_fallback_and_explicit_pid_inheritance' (242) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[004] codex-tui tui::panic_tests::caught_panic_rehides_cursor_before_repainting_and_restores_its_shape (exit 100)
+running 1 test
+    test tui::panic_tests::caught_panic_rehides_cursor_before_repainting_and_restores_its_shape ... FAILED
+
+    failures:
+
+    failures:
+        tui::panic_tests::caught_panic_rehides_cursor_before_repainting_and_restores_its_shape
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5906 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'tui::panic_tests::caught_panic_rehides_cursor_before_repainting_and_restores_its_shape' (258) panicked at tui/src/tui_panic_tests.rs:84:5:
+    child stderr:
+    thread 'tui::panic_tests::caught_panic_pty_child' (261) panicked at tui/src/tui_panic_tests.rs:155:41:
+    simulate caught startup panic
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    thread 'tui::panic_tests::caught_panic_pty_child' (261) panicked at tui/src/tui_panic_tests.rs:170:9:
+    unwind the terminal owner
+
+    thread 'tui::panic_tests::caught_panic_pty_child' (261) panicked at tui/src/tui_panic_tests.rs:173:5:
+    assertion failed: !super::terminal_input_is_readable().expect("check shell input after unwind")
+
+    terminal: ^[[<51;2;56M
+
+    running 1 test
+    beforepanicbafter panic atest tui::panic_tests::caught_panic_pty_child ... FAILED
+
+    failures:
+
+    failures:
+        tui::panic_tests::caught_panic_pty_child
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5906 filtered out; finished in 0.03s
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[005] codex-tui::all suite::resize_reflow::tmux_repeated_resizes_do_not_push_composer_down (exit 0)
+[root@asterinas:~]# ────────────
+ Nextest run ID 8ff340c1-156b-4f55-b511-3c45a42726ee with nextest profile: default
+    Starting 1 test across 1 binary (26 tests and 55 binaries skipped)
+        PASS [   0.011s] codex-tui::all suite::resize_reflow::tmux_repeated_resizes_do_not_push_composer_down
+
+[007] codex-exec::all suite::apply_patch::human_output_prints_unchanged_turn_diff_once (exit 100)
+running 1 test
+    test suite::apply_patch::human_output_prints_unchanged_turn_diff_once ... FAILED
+
+    failures:
+
+    failures:
+        suite::apply_patch::human_output_prints_unchanged_turn_diff_once
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::apply_patch::human_output_prints_unchanged_turn_diff_once' (317) panicked at /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/assert_cmd-2.1.2/src/assert.rs:65:17:
+    Failed to spawn cd "/tmp/.tmpRFi8np" && "git" "init" "--quiet": No such file or directory (os error 2)
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[008] codex-exec::all suite::apply_patch::shutdown_flushes_completed_turn_and_file_diff (exit 100)
+running 1 test
+    test suite::apply_patch::shutdown_flushes_completed_turn_and_file_diff ... FAILED
+
+    failures:
+
+    failures:
+        suite::apply_patch::shutdown_flushes_completed_turn_and_file_diff
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: initialize test git repository
+
+    Caused by:
+        No such file or directory (os error 2)
+
+
+[009] codex-exec::all suite::worktree::worktree_start_and_fork_use_host_pool_and_preserve_legacy_resume (exit 100)
+running 1 test
+    test suite::worktree::worktree_start_and_fork_use_host_pool_and_preserve_legacy_resume ... FAILED
+
+    failures:
+
+    failures:
+        suite::worktree::worktree_start_and_fork_use_host_pool_and_preserve_legacy_resume
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 90 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[010] codex-cli::app_server_daemon managed_daemon_restarts_from_deleted_working_directory (exit 100)
+running 1 test
+    test managed_daemon_restarts_from_deleted_working_directory ... FAILED
+
+    failures:
+
+    failures:
+        managed_daemon_restarts_from_deleted_working_directory
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[011] codex-app-server::all suite::v2::account::enterprise_tests::enterprise_login_attempt_lifecycle (exit 100)
+running 1 test
+    test suite::v2::account::enterprise_tests::enterprise_login_attempt_lifecycle ... FAILED
+
+    failures:
+
+    failures:
+        suite::v2::account::enterprise_tests::enterprise_login_attempt_lifecycle
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1678 filtered out; finished in 0.21s
+
+  stderr ───
+
+    thread 'suite::v2::account::enterprise_tests::enterprise_login_attempt_lifecycle' (396) panicked at app-server/tests/suite/v2/account_enterprise_tests.rs:200:9:
+
+    running 1 test
+
+
+    thread 'suite::v2::account::enterprise_tests::enterprise_login_attempt_lifecycle' (404) has overflowed its stack
+    fatal runtime error: stack overflow, aborting
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[012] codex-app-server::all suite::v2::connection_handling_stdio::stdio_sigterm_exits_with_open_pipes (exit 100)
+running 1 test
+    test suite::v2::connection_handling_stdio::stdio_sigterm_exits_with_open_pipes ... FAILED
+
+    failures:
+
+    failures:
+        suite::v2::connection_handling_stdio::stdio_sigterm_exits_with_open_pipes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1678 filtered out; finished in 10.33s
+
+  stderr ───
+    writing message to stdin: Request(JSONRPCRequest { id: Integer(0), method: "initialize", params: Some(Object {"clientInfo": Object {"name": String("codex-app-server-tests"), "title": Null, "version": String("0.1.0")}, "capabilities": Object {"experimentalApi": Bool(true), "requestAttestation": Bool(false), "optOutNotificationMethods": Null}}), trace: None })
+    read message from stdout: Response(JSONRPCResponse { id: Integer(0), result: Object {"userAgent": String("codex-app-server-tests/0.166.0 (NixOS 26.5.0; x86_64) vt220 (codex-app-server-tests; 0.1.0)"), "codexHome": String("/tmp/.tmpyXWmL8"), "platformFamily": String("unix"), "platformOs": String("linux")} })
+    writing message to stdin: Notification(JSONRPCNotification { method: "initialized", params: None })
+    Error: app-server did not exit after SIGTERM
+
+    Caused by:
+        deadline has elapsed
+
+
+[013] codex-cli::app_server_daemon bootstrap_reports_updater_bind_failure (exit 100)
+running 1 test
+    test bootstrap_reports_updater_bind_failure ... FAILED
+
+    failures:
+
+    failures:
+        bootstrap_reports_updater_bind_failure
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[014] codex-cli::app_server_daemon bootstrap_updater_is_ready_in_deep_codex_home (exit 100)
+running 1 test
+    test bootstrap_updater_is_ready_in_deep_codex_home ... FAILED
+
+    failures:
+
+    failures:
+        bootstrap_updater_is_ready_in_deep_codex_home
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[015] codex-cli::app_server_daemon explicit_restart_applies_feature_overrides_and_preserves_saved_settings (exit 100)
+running 1 test
+    test explicit_restart_applies_feature_overrides_and_preserves_saved_settings ... FAILED
+
+    failures:
+
+    failures:
+        explicit_restart_applies_feature_overrides_and_preserves_saved_settings
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[016] codex-cli::app_server_daemon managed_identity_survives_locale_and_timezone_changes (exit 100)
+running 1 test
+    test managed_identity_survives_locale_and_timezone_changes ... FAILED
+
+    failures:
+
+    failures:
+        managed_identity_survives_locale_and_timezone_changes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[017] codex-cli::app_server_daemon managed_start_keeps_updater_on_marker_mismatch_but_stops_it_for_pin (exit 100)
+running 1 test
+    test managed_start_keeps_updater_on_marker_mismatch_but_stops_it_for_pin ... FAILED
+
+    failures:
+
+    failures:
+        managed_start_keeps_updater_on_marker_mismatch_but_stops_it_for_pin
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[018] codex-cli::app_server_daemon managed_start_succeeds_when_updater_record_is_invalid (exit 100)
+running 1 test
+    test managed_start_succeeds_when_updater_record_is_invalid ... FAILED
+
+    failures:
+
+    failures:
+        managed_start_succeeds_when_updater_record_is_invalid
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[019] codex-cli::app_server_daemon managed_starts_ensure_one_updater_and_recover_a_missing_one (exit 100)
+running 1 test
+    test managed_starts_ensure_one_updater_and_recover_a_missing_one ... FAILED
+
+    failures:
+
+    failures:
+        managed_starts_ensure_one_updater_and_recover_a_missing_one
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[020] codex-cli::app_server_daemon manual_update_rejects_an_unowned_installation (exit 100)
+running 1 test
+    test manual_update_rejects_an_unowned_installation ... FAILED
+
+    failures:
+
+    failures:
+        manual_update_rejects_an_unowned_installation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[021] codex-cli::app_server_daemon package_ownership_check_does_not_start_an_updater (exit 100)
+running 1 test
+    test package_ownership_check_does_not_start_an_updater ... FAILED
+
+    failures:
+
+    failures:
+        package_ownership_check_does_not_start_an_updater
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[022] codex-cli::app_server_daemon restart_applies_saved_updater_preference (exit 100)
+running 1 test
+    test restart_applies_saved_updater_preference ... FAILED
+
+    failures:
+
+    failures:
+        restart_applies_saved_updater_preference
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[023] codex-cli::app_server_daemon unmanaged_app_server_does_not_launch_updater (exit 100)
+running 1 test
+    test unmanaged_app_server_does_not_launch_updater ... FAILED
+
+    failures:
+
+    failures:
+        unmanaged_app_server_does_not_launch_updater
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[024] codex-cli::app_server_daemon wall_clock_shift_keeps_server_and_updater_managed (exit 100)
+running 1 test
+    test wall_clock_shift_keeps_server_and_updater_managed ... FAILED
+
+    failures:
+
+    failures:
+        wall_clock_shift_keeps_server_and_updater_managed
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[025] codex-cli::app_server_daemon_package packaged_daemon_bootstrap_seeds_local_package (exit 100)
+running 1 test
+    test packaged_daemon_bootstrap_seeds_local_package ... FAILED
+
+    failures:
+
+    failures:
+        packaged_daemon_bootstrap_seeds_local_package
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[026] codex-cli::app_server_daemon_package packaged_daemon_explicit_replacement_migrates_running_legacy (exit 100)
+running 1 test
+    test packaged_daemon_explicit_replacement_migrates_running_legacy ... FAILED
+
+    failures:
+
+    failures:
+        packaged_daemon_explicit_replacement_migrates_running_legacy
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[027] codex-cli::app_server_daemon_package packaged_daemon_restart_seeds_local_package (exit 100)
+running 1 test
+    test packaged_daemon_restart_seeds_local_package ... FAILED
+
+    failures:
+
+    failures:
+        packaged_daemon_restart_seeds_local_package
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[028] codex-cli::app_server_daemon_package packaged_daemon_start_and_explicit_replacement (exit 100)
+running 1 test
+    test packaged_daemon_start_and_explicit_replacement ... FAILED
+
+    failures:
+
+    failures:
+        packaged_daemon_start_and_explicit_replacement
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[030] codex-cli::doctor_enterprise_network network_only_config_failure_human_output (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: cli/tests/snapshots/doctor_enterprise_network__network_only_config_failure_human_output.snap
+    Snapshot: network_only_config_failure_human_output
+    Source: cli/tests/doctor_enterprise_network.rs:246
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: stdout
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-Codex Doctor v0.0.0
+              1 │+Codex Doctor v0.166.0
+        2     2 │
+        3     3 │ Notes
+        4     4 │    [XX] config       config could not be loaded - Fix the reported config error, then rerun codex doctor.
+        5     5 │ -------------------------------------------------------------
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test network_only_config_failure_human_output ... FAILED
+
+    failures:
+
+    failures:
+        network_only_config_failure_human_output
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'network_only_config_failure_human_output' (597) panicked at cli/tests/doctor_enterprise_network.rs:246:5:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/cli/tests/snapshots/doctor_enterprise_network__network_only_config_failure_human_output.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[031] codex-cli::doctor_enterprise_network network_only_human_output (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: cli/tests/snapshots/doctor_enterprise_network__network_only_human_output.snap
+    Snapshot: network_only_human_output
+    Source: cli/tests/doctor_enterprise_network.rs:223
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: stdout
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-Codex Doctor v0.0.0
+              1 │+Codex Doctor v0.166.0
+        2     2 │
+        3     3 │ Configuration
+        4     4 │   [ok] config       loaded
+        5     5 │
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test network_only_human_output ... FAILED
+
+    failures:
+
+    failures:
+        network_only_human_output
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.05s
+
+  stderr ───
+
+    thread 'network_only_human_output' (622) panicked at cli/tests/doctor_enterprise_network.rs:223:5:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/cli/tests/snapshots/doctor_enterprise_network__network_only_human_output.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[032] codex-cli::doctor_path_safety doctor_redacts_failed_database_paths_in_json (exit 100)
+running 1 test
+    test doctor_redacts_failed_database_paths_in_json ... FAILED
+
+    failures:
+
+    failures:
+        doctor_redacts_failed_database_paths_in_json
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[033] codex-cli::doctor_path_safety doctor_reports_configured_filesystem_paths (exit 100)
+running 1 test
+    test doctor_reports_configured_filesystem_paths ... FAILED
+
+    failures:
+
+    failures:
+        doctor_reports_configured_filesystem_paths
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[034] codex-cli::doctor_path_safety doctor_reports_configured_tui_mode (exit 100)
+running 1 test
+    test doctor_reports_configured_tui_mode ... FAILED
+
+    failures:
+
+    failures:
+        doctor_reports_configured_tui_mode
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[035] codex-cli::doctor_path_safety doctor_reports_failed_database_paths (exit 100)
+running 1 test
+    test doctor_reports_failed_database_paths ... FAILED
+
+    failures:
+
+    failures:
+        doctor_reports_failed_database_paths
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[036] codex-cli::doctor_path_safety doctor_reports_only_safe_config_error_metadata (exit 100)
+running 1 test
+    test doctor_reports_only_safe_config_error_metadata ... FAILED
+
+    failures:
+
+    failures:
+        doctor_reports_only_safe_config_error_metadata
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[037] codex-cli::doctor_path_safety feedback_with_logs_does_not_execute_path_helpers (exit 100)
+running 1 test
+    test feedback_with_logs_does_not_execute_path_helpers ... FAILED
+
+    failures:
+
+    failures:
+        feedback_with_logs_does_not_execute_path_helpers
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[038] codex-cli::doctor_path_safety filesystem_probe_does_not_load_configuration (exit 100)
+running 1 test
+    test filesystem_probe_does_not_load_configuration ... FAILED
+
+    failures:
+
+    failures:
+        filesystem_probe_does_not_load_configuration
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[039] codex-cli::doctor_path_safety interactive_tmux_startup_does_not_execute_workspace_helpers (exit 100)
+running 1 test
+    test interactive_tmux_startup_does_not_execute_workspace_helpers ... FAILED
+
+    failures:
+
+    failures:
+        interactive_tmux_startup_does_not_execute_workspace_helpers
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[040] codex-cli::doctor_path_safety non_interactive_dumb_terminal_preserves_other_doctor_failures (exit 100)
+running 1 test
+    test non_interactive_dumb_terminal_preserves_other_doctor_failures ... FAILED
+
+    failures:
+
+    failures:
+        non_interactive_dumb_terminal_preserves_other_doctor_failures
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[041] codex-cli::doctor_path_safety startup_and_doctor_do_not_execute_path_helpers (exit 100)
+running 1 test
+    test startup_and_doctor_do_not_execute_path_helpers ... FAILED
+
+    failures:
+
+    failures:
+        startup_and_doctor_do_not_execute_path_helpers
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[042] codex-cli::exec_server local_exec_server_flushes_telemetry_on_stdio_disconnect (exit 100)
+running 1 test
+    test local_exec_server_flushes_telemetry_on_stdio_disconnect ... FAILED
+
+    failures:
+
+    failures:
+        local_exec_server_flushes_telemetry_on_stdio_disconnect
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.04s
+
+  stderr ───
+    Error: exec-server request 2 failed: {"error":{"code":-32603,"message":"No such file or directory (os error 2)"},"id":2}
+
+
+[043] codex-cli::exec_server remote_exec_server_gracefully_stops_when_parent_stdin_closes (exit 100)
+running 1 test
+    test remote_exec_server_gracefully_stops_when_parent_stdin_closes ... FAILED
+
+    failures:
+
+    failures:
+        remote_exec_server_gracefully_stops_when_parent_stdin_closes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.01s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[046] codex-cli::marketplace_add marketplace_add_git_source_cleans_staging_after_failures (exit 100)
+running 1 test
+    test marketplace_add_git_source_cleans_staging_after_failures ... FAILED
+
+    failures:
+
+    failures:
+        marketplace_add_git_source_cleans_staging_after_failures
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[047] codex-cli::marketplace_upgrade marketplace_upgrade_json_prints_upgrade_outcome (exit 100)
+running 1 test
+    test marketplace_upgrade_json_prints_upgrade_outcome ... FAILED
+
+    failures:
+
+    failures:
+        marketplace_upgrade_json_prints_upgrade_outcome
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[048] codex-cli::sandbox_cloud_config sandbox_fetches_and_enforces_cloud_managed_permission_profile (exit 100)
+running 1 test
+    test sandbox_fetches_and_enforces_cloud_managed_permission_profile ... FAILED
+
+    failures:
+
+    failures:
+        sandbox_fetches_and_enforces_cloud_managed_permission_profile
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.15s
+
+  stderr ───
+
+    thread 'sandbox_fetches_and_enforces_cloud_managed_permission_profile' (958) panicked at cli/tests/sandbox_cloud_config.rs:168:5:
+    cloud-managed sandbox profile was not enforced: status=Some(1); stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+    ; cloud bundle requests=["/backend-api/wham/config/bundle"]
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[049] codex-cli::sandbox_cloud_config sandbox_loads_cloud_provider_for_cua_style_invocation (exit 100)
+running 1 test
+    test sandbox_loads_cloud_provider_for_cua_style_invocation ... FAILED
+
+    failures:
+
+    failures:
+        sandbox_loads_cloud_provider_for_cua_style_invocation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.08s
+
+  stderr ───
+
+    thread 'sandbox_loads_cloud_provider_for_cua_style_invocation' (994) panicked at cli/tests/sandbox_cloud_config.rs:168:5:
+    cloud-managed sandbox profile was not enforced: status=Some(1); stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+    ; cloud bundle requests=["/backend-api/wham/config/bundle"]
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[050] codex-cli::sandbox_network_proxy sandbox_with_network_proxy_allows_explicit_loopback_access (exit 100)
+running 1 test
+    test sandbox_with_network_proxy_allows_explicit_loopback_access ... FAILED
+
+    failures:
+
+    failures:
+        sandbox_with_network_proxy_allows_explicit_loopback_access
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'sandbox_with_network_proxy_allows_explicit_loopback_access' (1030) panicked at cli/tests/sandbox_network_proxy.rs:137:5:
+    expected allowlisted loopback access to succeed; status=Some(1); stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[051] codex-cli::sandbox_network_proxy sandbox_with_network_proxy_blocks_direct_loopback_access (exit 100)
+running 1 test
+    test sandbox_with_network_proxy_blocks_direct_loopback_access ... FAILED
+
+    failures:
+
+    failures:
+        sandbox_with_network_proxy_blocks_direct_loopback_access
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'sandbox_with_network_proxy_blocks_direct_loopback_access' (1065) panicked at cli/tests/sandbox_network_proxy.rs:65:5:
+    assertion `left == right` failed: expected direct loopback access to be blocked; status=Some(1); stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+      left: Some(1)
+     right: Some(7)
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[052] codex-cli::worktree daemon_worktree_start_and_fork_bind_owner_before_turn (exit 100)
+running 1 test
+    test daemon_worktree_start_and_fork_bind_owner_before_turn ... FAILED
+
+    failures:
+
+    failures:
+        daemon_worktree_start_and_fork_bind_owner_before_turn
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.01s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[053] codex-cli::worktree interactive_worktree_start_and_fork_bind_owner_before_turn (exit 100)
+running 1 test
+    test interactive_worktree_start_and_fork_bind_owner_before_turn ... FAILED
+
+    failures:
+
+    failures:
+        interactive_worktree_start_and_fork_bind_owner_before_turn
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[054] codex-linux-sandbox::all suite::bwrap_path::child_workdir_does_not_probe_or_launch_writable_parent_bwrap (exit 100)
+running 1 test
+    test suite::bwrap_path::child_workdir_does_not_probe_or_launch_writable_parent_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::bwrap_path::child_workdir_does_not_probe_or_launch_writable_parent_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.05s
+
+  stderr ───
+
+    thread 'suite::bwrap_path::child_workdir_does_not_probe_or_launch_writable_parent_bwrap' (1137) panicked at linux-sandbox/tests/suite/bwrap_path.rs:76:5:
+    assertion failed: `(left == right)`: Output { status: ExitStatus(unix_wait_status(256)), stdout: "", stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n" }
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[055] codex-linux-sandbox::all suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap (exit 100)
+running 1 test
+    test suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap' (1156) panicked at linux-sandbox/tests/suite/bwrap_path.rs:97:71:
+    called `Result::unwrap()` on an `Err` value: Custom { kind: ReadOnlyFilesystem, error: PathError { path: "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/linux-sandbox/.tmpbAKvdA", err: Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" } } }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[056] codex-linux-sandbox::all suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices (exit 100)
+running 1 test
+    test suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices' (1171) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[057] codex-linux-sandbox::all suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection (exit 100)
+running 1 test
+    test suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection' (1187) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[059] codex-linux-sandbox::all suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors (exit 100)
+running 1 test
+    test suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors' (1218) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[060] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit' (1234) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[061] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper' (1250) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[062] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes' (1266) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[063] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair' (1282) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[064] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env' (1298) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[065] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress' (1314) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[066] codex-linux-sandbox::all suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors' (1330) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[067] codex-linux-sandbox::all suite::managed_proxy::namespace_reaper_collects_orphaned_descendants (exit 100)
+running 1 test
+    test suite::managed_proxy::namespace_reaper_collects_orphaned_descendants ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::namespace_reaper_collects_orphaned_descendants
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::namespace_reaper_collects_orphaned_descendants' (1346) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[068] codex-linux-sandbox::all suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper (exit 100)
+running 1 test
+    test suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper' (1362) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[069] codex-linux-sandbox::all suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation (exit 100)
+running 1 test
+    test suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation' (1378) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[070] codex-linux-sandbox::all suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap (exit 100)
+running 1 test
+    test suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap' (1394) panicked at linux-sandbox/tests/suite/managed_proxy.rs:157:10:
+    sandbox command should execute: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[071] codex-linux-sandbox::all suite::sandbox::bwrap_populates_minimal_dev_nodes (exit 100)
+running 1 test
+    test suite::sandbox::bwrap_populates_minimal_dev_nodes ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::bwrap_populates_minimal_dev_nodes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::bwrap_populates_minimal_dev_nodes' (1410) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[072] codex-linux-sandbox::all suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount (exit 100)
+running 1 test
+    test suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount' (1427) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[073] codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup (exit 100)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup' (1444) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[074] codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants (exit 100)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants' (1461) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[077] codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation (exit 100)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation' (1508) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[078] codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths' (1525) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[079] codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs' (1542) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[080] codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback' (1559) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[081] codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg' (1576) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[082] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd' (1593) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[083] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd' (1610) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[084] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd' (1627) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[085] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd' (1644) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[086] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots' (1661) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[087] codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct' (1678) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[088] codex-linux-sandbox::all suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials (exit 100)
+running 1 test
+    test suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials' (1695) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[089] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack' (1712) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[090] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_curl (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_curl ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_curl
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_curl' (1729) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[091] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_dev_tcp_redirection (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_dev_tcp_redirection ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_dev_tcp_redirection
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_dev_tcp_redirection' (1746) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[092] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap' (1763) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[093] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_getent (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_getent ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_getent
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_getent' (1780) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[094] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects' (1797) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[095] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects' (1814) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[096] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects' (1831) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[097] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_nc (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_nc ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_nc
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_nc' (1848) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[098] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_ping (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_ping ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_ping
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_ping' (1865) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[099] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap' (1882) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[100] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_ssh (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_ssh ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_ssh
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_ssh' (1899) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[101] codex-linux-sandbox::all suite::sandbox::sandbox_blocks_wget (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_wget ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_wget
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_wget' (1916) panicked at linux-sandbox/tests/suite/sandbox.rs:862:24:
+    expected sandbox denied error, got: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[102] codex-linux-sandbox::all suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap' (1933) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[103] codex-linux-sandbox::all suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities' (1950) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[104] codex-linux-sandbox::all suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata' (1967) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[105] codex-linux-sandbox::all suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents' (1984) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[106] codex-linux-sandbox::all suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry' (2001) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[107] codex-linux-sandbox::all suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking' (2018) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[108] codex-linux-sandbox::all suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry' (2035) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[109] codex-linux-sandbox::all suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities (exit 100)
+running 1 test
+    test suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities' (2052) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[110] codex-linux-sandbox::all suite::sandbox::test_dev_null_write (exit 100)
+running 1 test
+    test suite::sandbox::test_dev_null_write ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_dev_null_write
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_dev_null_write' (2069) panicked at linux-sandbox/tests/suite/sandbox.rs:247:24:
+    bwrap availability probe failed unexpectedly: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[111] codex-linux-sandbox::all suite::sandbox::test_no_new_privs_is_enabled (exit 100)
+running 1 test
+    test suite::sandbox::test_no_new_privs_is_enabled ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_no_new_privs_is_enabled
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_no_new_privs_is_enabled' (2086) panicked at linux-sandbox/tests/suite/sandbox.rs:97:6:
+    sandboxed command should execute: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[112] codex-linux-sandbox::all suite::sandbox::test_root_read (exit 100)
+running 1 test
+    test suite::sandbox::test_root_read ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_root_read
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_root_read' (2103) panicked at linux-sandbox/tests/suite/sandbox.rs:97:6:
+    sandboxed command should execute: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[113] codex-linux-sandbox::all suite::sandbox::test_timeout (exit 100)
+running 1 test
+    test suite::sandbox::test_timeout - should panic ... FAILED
+
+    failures:
+
+    ---- suite::sandbox::test_timeout stdout ----
+    note: panic did not contain expected string
+          panic message: "sandboxed command should execute: Io(Os { code: 2, kind: NotFound, message: \"No such file or directory\" })"
+     expected substring: "Sandbox(Timeout"
+
+    failures:
+        suite::sandbox::test_timeout
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_timeout' (2120) panicked at linux-sandbox/tests/suite/sandbox.rs:97:6:
+    sandboxed command should execute: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[114] codex-linux-sandbox::all suite::sandbox::test_writable_root (exit 100)
+running 1 test
+    test suite::sandbox::test_writable_root ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_writable_root
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_writable_root' (2137) panicked at linux-sandbox/tests/suite/sandbox.rs:97:6:
+    sandboxed command should execute: Io(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[115] codex-tui::all suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: tui/tests/suite/snapshots/all__suite__daemon_compatibility__daemon_feature_mismatch.snap
+    Snapshot: daemon_feature_mismatch
+    Source: tui/tests/suite/daemon_compatibility.rs:86
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: warning
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-⚠ Running without the shared background server: This session requires api_key_model_discovery to be enabled.
+              1 │+⚠ Running without the shared background server: This session requires
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features ... FAILED
+
+    failures:
+
+    failures:
+        suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 26 filtered out; finished in 5.85s
+
+  stderr ───
+
+    thread 'suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features' (2154) panicked at tui/tests/suite/daemon_compatibility.rs:86:9:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/tui/tests/suite/snapshots/all__suite__daemon_compatibility__daemon_feature_mismatch.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[119] codex-tui::all suite::resize_reflow::tmux_scrolled_composer_resize_preserves_visible_draft_text (exit 0)
+running 1 test
+    test suite::resize_reflow::tmux_scrolled_composer_resize_preserves_visible_draft_text ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+  stderr ───
+    skipping resize smoke because tmux is unavailable
+
+
+[120] codex-tui::all suite::resize_reflow::tmux_split_preserves_fresh_session_composer_row_after_resize_reflow (exit 0)
+running 1 test
+    test suite::resize_reflow::tmux_split_preserves_fresh_session_composer_row_after_resize_reflow ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+  stderr ───
+    skipping resize smoke because tmux is unavailable
+
+
+[121] codex-tui::all suite::resize_reflow::tmux_width_resize_restore_keeps_visible_content_anchored (exit 0)
+running 1 test
+    test suite::resize_reflow::tmux_width_resize_restore_keeps_visible_content_anchored ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.00s
+
+  stderr ───
+    skipping resize smoke because tmux is unavailable
+
+
+[122] codex-tui::all suite::worktree_stack::picker_side_worktree_fork_and_cd_run_on_the_production_stack (exit 100)
+running 1 test
+    test suite::worktree_stack::picker_side_worktree_fork_and_cd_run_on_the_production_stack ... FAILED
+
+    failures:
+
+    failures:
+        suite::worktree_stack::picker_side_worktree_fork_and_cd_run_on_the_production_stack
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.01s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
