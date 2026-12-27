@@ -583,3 +583,13 @@ SIGABRT 输出中观察到线程栈溢出。对 `codex-tui` 的 `analytics::plan
 | `codex-tui` | `update_prompt::tests::long_update_command_keeps_selected_skip_visible_in_a_short_viewport` | FAIL | 0.016s |
 | `codex-tui` | `update_prompt::tests::update_prompt_snapshot` | FAIL | 0.012s |
 | `codex-tui` | `worktree_startup::tests::explicit_remote_worktree_rejection_is_snapshotted` | SIGABRT | 0.009s |
+
+## 三个其他断言失败的对照排查
+
+以下是针对原始归类中三个用例的后续对照。统计表保留首次运行结果。
+
+1. `codex-app-server` 的 `message_processor::thread_lifecycle_tests::thread_start_unloads_after_requesting_connection_closes_during_mcp_startup` 最初报告 `could not locate binary "test_stdio_server"`。给客机提供该二进制并设置 `CARGO_BIN_EXE_test_stdio_server` 后，测试继续执行并出现线程栈溢出。进一步设置 `RUST_MIN_STACK=16777216` 后 PASS。第一次错误应归入辅助程序缺失，之前将它笼统归为其他断言并不准确。
+2. `codex-tui` 的 `bottom_pane::textarea::tests::altgr_ctrl_alt_char_inserts_literal` 使用了仅适用于 Windows 的 AltGr 行为，源码在非 Windows 平台标记为 ignored。本次运行显式使用 `--run-ignored all`，因此强制执行后失败。同一归档在 Linux 上强制运行也失败，不能据此视为 Asterinas 缺陷。
+3. `codex-tui` 的 `clipboard_copy::wsl::tests::installed_adapter_receives_compatible_command_and_never_copies_expired_work` 在 Asterinas 上首次及随后三次重跑均报向模拟 `powershell.exe` 写入时 `Broken pipe`，Linux 对照通过。该测试创建的 shell 脚本硬编码执行 `/bin/cat`，客机只有 `/run/current-system/sw/bin/cat`。在快照客机中临时建立 `/bin/cat` 链接后，该测试 PASS。这说明测试夹具依赖的路径缺失足以解释观察到的失败。
+
+本机对照日志分别为 `/tmp/lib-three-control.log`、`/tmp/lib-three-stack.log`、`/tmp/lib-assert-linux.log` 和 `/tmp/lib-cat-control.log`。客机启动曾停在 systemd 阶段，重启后完成对照。
