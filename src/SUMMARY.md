@@ -8,6 +8,7 @@
   - [App Server 定向补测](./codex-testing/app-server.md)
   - [App Server 剩余用例运行记录](./codex-testing/remaining.md)
   - [bin 单元测试](./codex-testing/bin-unit.md)
+  - [lib 单元测试](./codex-testing/lib-unit.md)
   - [线程生命周期补测](./codex-testing/thread-lifecycle.md)
   - [跟踪表之外的原始诊断](./codex-testing/diagnostics.md)
 - [debugfs 设计提案](./debugfs/design-proposal.md)
