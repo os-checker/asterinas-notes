@@ -593,3 +593,14 @@ SIGABRT 输出中观察到线程栈溢出。对 `codex-tui` 的 `analytics::plan
 3. `codex-tui` 的 `clipboard_copy::wsl::tests::installed_adapter_receives_compatible_command_and_never_copies_expired_work` 在 Asterinas 上首次及随后三次重跑均报向模拟 `powershell.exe` 写入时 `Broken pipe`，Linux 对照通过。该测试创建的 shell 脚本硬编码执行 `/bin/cat`，客机只有 `/run/current-system/sw/bin/cat`。在快照客机中临时建立 `/bin/cat` 链接后，该测试 PASS。这说明测试夹具依赖的路径缺失足以解释观察到的失败。
 
 本机对照日志分别为 `/tmp/lib-three-control.log`、`/tmp/lib-three-stack.log`、`/tmp/lib-assert-linux.log` 和 `/tmp/lib-cat-control.log`。客机启动曾停在 systemd 阶段，重启后完成对照。
+
+## 30 项只读快照失败的进一步调查
+
+首次运行的 insta 差异显示，26 项包含版本变化，快照预期 `0.0.0`，测试二进制输出 `0.166.0`。其中 25 项的变动行只涉及版本，`long_update_command_keeps_selected_skip_visible_in_a_short_viewport` 还因版本长度改变而换行。`tui/src/version.rs` 使用编译时 `CARGO_PKG_VERSION`，归档构建使用 Codex release `rust-v0.166.0`。用同一归档在 Linux 对照 `pnpm_update_available_history_cell_snapshot` 和 `status_snapshot_includes_monthly_limit`，两项均呈现相同版本差异并失败。这是测试构建版本与提交的快照之间的不一致，未证明是内核问题。
+
+其余 4 项没有版本差异：
+
+- `usage_notice_preserves_composer_geometry_on_recovery`、`follow_control_click_preserves_draft_caret_and_composer_geometry`、`turn_tip_placements_and_completion_barrier` 的运行中动画从预期的 `• Working (0s …)` 变为 `◦ Working (2s …)`。Linux 对照三项通过。Asterinas 快照客机重跑三项仍失败，日志再次出现动画时间差。差异与耗时或计时行为有关，但尚未确定具体原因，不能仅凭现象判断内核时钟错误。
+- `owned_startup_keeps_the_live_bottom_geometry` 的可见内容和光标位置相同，但标题行尾部的空格数量不同。Linux 使用同一归档也复现相同差异，尚未定位空格差异的来源。
+
+Linux 对照使用可写的原始源码树作为 workspace remap。版本或空格不同时，测试仍然报告快照断言失败，并成功写出 `.snap.new`；Asterinas 镜像中的 remap 位于只读 Nix store，因此在写入阶段额外报 EROFS。实验结束已删除本次 Linux 对照产生的 3 个 `.snap.new` 文件。客机复跑日志位于本机 `/tmp/snapshot-guest-retry.log`，Linux 对照日志位于 `/tmp/snapshot-linux.log` 和 `/tmp/snapshot-linux2.log`。
