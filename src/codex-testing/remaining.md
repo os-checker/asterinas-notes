@@ -1607,3 +1607,19 @@ Linux 对照中 `enterprise_login_setup_is_cancelled_by_account_changes` 同样�
 | `suite::v2::workspace_routing::saved_workspace_is_discovered_once_and_not_the_default_account::slow_cloud_bundle_response` | 0 |
 | `suite::v2::workspace_routing::stable_clients_do_not_treat_failed_workspace_discovery_as_unrestricted` | 0 |
 | `suite::v2::workspace_routing::unavailable_or_malformed_discovery_never_returns_unrestricted_success` | 0 |
+
+## 辅助程序补充实验
+
+在同一 Codex 源码与 Nix 工具链中单独构建 `codex-rmcp-client` 的 `test_stdio_server`。目标目录使用 `/asterinas/target/codex/target`，构建参数为 `--locked --profile test`、`profile.test.debug=0` 和 `profile.test.strip="symbols"`。
+
+```bash
+cargo build --locked --profile test \
+  --config profile.test.debug=0 --config 'profile.test.strip="symbols"' \
+  -p codex-rmcp-client --bin test_stdio_server
+```
+
+构建产物为 6.3 MiB。使用临时 ext2 磁盘在快照客机中以只读方式挂载，将 `CARGO_BIN_EXE_test_stdio_server` 指向该程序后，五个 `daybreak_access_respects_plugin_provenance` 变体均从原来的找不到程序变为 PASS，分别为 `api_key_direct_call`、`installed_direct_call`、`selected_model_and_direct_calls`、`unlisted_direct_call` 和 `unowned_direct_call`。这是同一测试的对照重跑，未修改原始统计。
+
+`codex-code-mode-host` 尚未构建成功。它依赖启用了 V8 sandbox 的 `rusty_v8`，构建脚本请求的 `v152.2.0` sandbox 绑定文件返回 HTTP 404。对应 GitHub Release 中可见的是没有 sandbox 后缀的构件，不能直接假设其 ABI 和配置兼容。该程序相关用例尚未完成补齐后二次验证。
+
+临时磁盘没有修改既有 NixOS 镜像。完整客机输出保存在本机 `/tmp/test-helper-five.log`，构建输出保存在 `/tmp/codex-stdio-build.log` 和 `/tmp/codex-helpers-build.log`。
