@@ -114,3 +114,9 @@ codex_case codex-linux-sandbox proxy_lifecycle::tests::rejects_listener_bound_to
 cp -r /opt/codex-tests/src/codex-rs /tmp/src
 chmod -R u+w /tmp/src
 ```
+
+## 长筛选条件与中断恢复
+
+每次只向交互式客机发送一个精确筛选条件。把数百个 `test()` 拼成一条命令曾使客机 shell 停在 `>` 续行提示，nextest 没有启动。看到续行提示时可用 Ctrl-C 返回 shell，再用较短命令执行。
+
+自动运行时，应在宿主机为每个用例记录完整选择器、退出码和输出，并把已完成清单写入文件。每次启动客机都使用新的日志文件，若超时或客机 panic，保留正在执行的用例和串口日志，从最后一个未取得退出码的用例恢复。带 `-snapshot` 的客机重启后文件系统更改会丢失。退出码 124 表示外部超时，不能计作 nextest 失败。
