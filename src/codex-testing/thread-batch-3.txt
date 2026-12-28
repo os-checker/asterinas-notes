@@ -1,0 +1,34 @@
+1 self/statm': No such file or directory
+ls: cannot access '/proc/sys/kernel/random/boot_id': No such file or directory
+/proc/sys/kernel/overflowgid  /proc/sys/kernel/overflowuid
+0 []0;root@asterinas: ~root@asterinas:~]#
+codex-app-server::all suite::v2::thread_resume::cold_resume_with_removed_permission_profile_uses_configured_default
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   1.118s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::paginated_thread_resume_restores_persisted_approval_policy
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   0.509s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::inheriting_fork_rejects_configuration_overrides
+0 uration overrides" }, id: Integer(13) })
+
+────────────
+     Summary [   0.205s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::thread_fork_can_load_source_by_path
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.274s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_default_sorts_by_created_at
+0 : String("2025-01-02T11:59:59.999Z")} })
+
+────────────
+     Summary [   0.225s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_enforces_max_limit
+0 : String("2025-08-20T23:59:59.999Z")} })
+
+────────────
+     Summary [   0.432s] 1 test run: 1 passed, 1678 skipped

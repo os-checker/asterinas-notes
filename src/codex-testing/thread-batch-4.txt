@@ -1,0 +1,64 @@
+1 self/statm': No such file or directory
+ls: cannot access '/proc/sys/kernel/random/boot_id': No such file or directory
+/proc/sys/kernel/overflowgid  /proc/sys/kernel/overflowuid
+0 []0;root@asterinas: ~root@asterinas:~]#
+codex-app-server::all suite::v2::thread_start::thread_start_does_not_wait_for_optional_http_mcp_auth_discovery
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.513s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_emits_mcp_server_status_updated_notifications
+0 ze request"), "failureReason": Null}) })
+
+────────────
+     Summary [   0.251s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_excludes_profile_workspace_roots_from_runtime_workspace_roots
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.242s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_resume_without_active_permission_profile_restores_base_permissions::managed_modes
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   0.549s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_resume_workspace_roots_honor_owned_snapshot_and_caller_overrides
+0 : Null, "itemsBackwardsCursor": Null} })
+
+────────────
+     Summary [   0.877s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_resume_workspace_roots_validate_foreign_startup_paths
+0 : Null, "itemsBackwardsCursor": Null} })
+
+────────────
+     Summary [   0.306s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::inheriting_fork_requires_persisted_parent::ephemeral_legacy
+0 -ae9a-ae992788202d" }, id: Integer(3) })
+
+────────────
+     Summary [   0.363s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::inheriting_fork_requires_persisted_parent::ephemeral_paginated
+0 -9dd1-c4caeb6b2d22" }, id: Integer(3) })
+
+────────────
+     Summary [   0.329s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::thread_fork_at_last_turn_id_keeps_only_terminal_prefix
+0 "data": Array [], "nextCursor": Null} })
+
+────────────
+     Summary [   0.804s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_fetches_until_limit_or_exhausted
+0 : String("2025-03-14T11:59:59.999Z")} })
+
+────────────
+     Summary [   0.272s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_filters_by_subagent_variant
+0 : String("2025-02-02T11:59:59.999Z")} })
+
+────────────
+     Summary [   0.234s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_exclusions_refill_across_storage_paths_and_scopes
+0 : String("2025-03-09T11:59:59.999Z")} })
+
+────────────
+     Summary [   0.514s] 1 test run: 1 passed, 1678 skipped

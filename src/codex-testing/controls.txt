@@ -1,0 +1,1325 @@
+对照输出摘录。编号与 cases.md 一致；linked 只补编译路径，follow 同时补路径并映射可写源码，write 只映射可写源码。去除 ANSI、摘要和行尾空白。
+
+[056] linked codex-linux-sandbox::all suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices (exit 100)
+running 1 test
+    test suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::approved_command_with_denied_reads_preserves_standard_devices' (238) panicked at linux-sandbox/tests/suite/managed_proxy.rs:687:5:
+    assertion failed: `(left == right)`:
+    thread 'main' (242) panicked at linux-sandbox/src/launcher.rs:60:13:
+    bubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+    Diff < left / right > :
+     Some(
+    <    101,
+    >    0,
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[057] linked codex-linux-sandbox::all suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection (exit 100)
+running 1 test
+    test suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 8.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::cancelling_sandbox_closes_active_proxy_connection' (258) panicked at linux-sandbox/tests/suite/managed_proxy.rs:1159:10:
+    sandbox should establish its proxy connection: Elapsed(())
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[059] linked codex-linux-sandbox::all suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors (exit 100)
+running 1 test
+    test suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::handoff_isolates_concurrent_endpoints_and_closes_privileged_descriptors' (284) panicked at linux-sandbox/tests/suite/managed_proxy.rs:1092:9:
+    assertion failed: `(left == right)`: first sandbox failed; stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[060] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_bridges_release_command_output_after_exit' (319) panicked at linux-sandbox/tests/suite/managed_proxy.rs:635:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[061] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_commands_have_a_seccomp_filtered_namespace_reaper' (343) panicked at linux-sandbox/tests/suite/managed_proxy.rs:243:10:
+    test process status should expose its seccomp filter count
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[062] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_full_filesystem_uses_minimal_dev_nodes' (364) panicked at linux-sandbox/tests/suite/managed_proxy.rs:596:5:
+    assertion failed: `(left == right)`: standard devices should be usable; stderr=
+    thread 'main' (371) panicked at linux-sandbox/src/launcher.rs:60:13:
+    bubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[063] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_mode_denies_af_unix_socket_but_allows_socketpair' (388) panicked at linux-sandbox/tests/suite/managed_proxy.rs:902:5:
+    assertion failed: `(left == right)`: expected AF_UNIX socket creation to be denied and socketpair to work; status=Some(101); stdout=; stderr=
+    thread 'main' (396) panicked at linux-sandbox/src/launcher.rs:60:13:
+    bubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+    Diff < left / right > :
+     Some(
+    <    101,
+    >    0,
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[064] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env (exit 0)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_fails_closed_without_proxy_env ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+
+
+[065] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_mode_routes_through_bridge_and_blocks_direct_egress' (435) panicked at linux-sandbox/tests/suite/managed_proxy.rs:833:5:
+    assertion failed: `(left == right)`: expected routed command to execute successfully; status=Some(1); stdout=; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[066] linked codex-linux-sandbox::all suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors (exit 100)
+running 1 test
+    test suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::managed_proxy_readiness_survives_closed_standard_descriptors' (461) panicked at linux-sandbox/tests/suite/managed_proxy.rs:725:5:
+    assertion failed: `(left == right)`: managed proxy readiness should survive closed standard descriptors; stderr=
+    thread 'main' (468) panicked at linux-sandbox/src/launcher.rs:60:13:
+    bubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[067] linked codex-linux-sandbox::all suite::managed_proxy::namespace_reaper_collects_orphaned_descendants (exit 100)
+running 1 test
+    test suite::managed_proxy::namespace_reaper_collects_orphaned_descendants ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::namespace_reaper_collects_orphaned_descendants
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::namespace_reaper_collects_orphaned_descendants' (485) panicked at linux-sandbox/tests/suite/managed_proxy.rs:298:5:
+    assertion failed: `(left == right)`: namespace init should reap orphaned descendants; stderr=bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+
+    Diff < left / right > :
+    <false
+    >true
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[068] linked codex-linux-sandbox::all suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper (exit 100)
+running 1 test
+    test suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::sandboxed_commands_have_a_seccomp_filtered_namespace_reaper' (506) panicked at linux-sandbox/tests/suite/managed_proxy.rs:243:10:
+    test process status should expose its seccomp filter count
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[069] linked codex-linux-sandbox::all suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation (exit 100)
+running 1 test
+    test suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::unix_sockets::managed_proxy_allow_all_unix_sockets_preserves_network_isolation' (524) panicked at linux-sandbox/tests/suite/managed_proxy_unix_sockets_tests.rs:184:9:
+    default denial; stderr=
+    thread 'main' (533) panicked at linux-sandbox/src/launcher.rs:60:13:
+    bubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[070] linked codex-linux-sandbox::all suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap (exit 100)
+running 1 test
+    test suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::managed_proxy::unsupported_system_bwrap_falls_back_to_bundled_bwrap' (551) panicked at linux-sandbox/tests/suite/managed_proxy.rs:480:14:
+    copy sandbox executable: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[071] linked codex-linux-sandbox::all suite::sandbox::bwrap_populates_minimal_dev_nodes (exit 100)
+running 1 test
+    test suite::sandbox::bwrap_populates_minimal_dev_nodes ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::bwrap_populates_minimal_dev_nodes
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::bwrap_populates_minimal_dev_nodes' (570) panicked at linux-sandbox/tests/suite/sandbox.rs:635:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[072] linked codex-linux-sandbox::all suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount (exit 100)
+running 1 test
+    test suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::bwrap_preserves_writable_dev_shm_bind_mount' (594) panicked at linux-sandbox/tests/suite/sandbox.rs:673:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[073] linked codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup (exit 0)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::daemon_socket_bind_mount_alias_rejects_sandbox_startup ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+    skipping bind-mount test: user/mount namespaces are unavailable
+
+
+[074] linked codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants (exit 100)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::daemon_sockets_tests::daemon_sockets_are_hidden_with_network_and_tmp_write_grants' (639) panicked at linux-sandbox/tests/suite/daemon_sockets_tests.rs:357:9:
+    assertion failed: `(left == right)`: Output { status: ExitStatus(unix_wait_status(256)), stdout: "", stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n" }
+
+    Diff < left / right > :
+     Some(
+    <    1,
+    >    0,
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[077] linked codex-linux-sandbox::all suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation (exit 100)
+running 1 test
+    test suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::daemon_sockets_tests::private_tmp_mount_preserves_daemon_socket_isolation' (663) panicked at linux-sandbox/tests/suite/daemon_sockets_tests.rs:17:92:
+    called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[078] linked codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::exact_paths' (684) panicked at linux-sandbox/tests/suite/denied_files_tests.rs:201:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "project instructions\nallowed\n",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[079] linked codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs' (708) panicked at linux-sandbox/tests/suite/denied_files_tests.rs:201:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "project instructions\nallowed\n",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[080] linked codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_native_fallback' (744) panicked at linux-sandbox/tests/suite/denied_files_tests.rs:201:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "project instructions\nallowed\n",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[081] linked codex-linux-sandbox::all suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg (exit 100)
+running 1 test
+    test suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'suite::sandbox::denied_files_tests::sandbox_starts_with_multiple_denied_files::globs_with_protected_rg' (769) panicked at linux-sandbox/tests/suite/denied_files_tests.rs:201:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "project instructions\nallowed\n",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[082] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::home_cwd' (797) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:117:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "nested-metadata-protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[083] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_home_cwd' (821) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:117:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "nested-metadata-protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[084] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::symlink_visualization_cwd' (845) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:117:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "nested-metadata-protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[085] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::sandbox_starts_with_nested_writable_metadata::visualization_cwd' (869) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:117:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "nested-metadata-protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[086] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::alias_outside_writable_roots' (893) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:194:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+    >    "",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[087] linked codex-linux-sandbox::all suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct (exit 100)
+running 1 test
+    test suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::nested_metadata_tests::workspace_write_protects_resolved_gitdir_in_another_writable_root::direct' (917) panicked at linux-sandbox/tests/suite/nested_metadata_tests.rs:194:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+    >    "",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[088] linked codex-linux-sandbox::all suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials (exit 100)
+running 1 test
+    test suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+
+    thread 'suite::sandbox::root_metadata_tests::root_metadata_symlinks_cannot_reopen_approved_denials' (941) panicked at linux-sandbox/tests/suite/root_metadata_tests.rs:37:10:
+    called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[089] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_codex_symlink_replacement_attack ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+
+
+[090] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_curl (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_curl ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[091] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_dev_tcp_redirection (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_dev_tcp_redirection ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[092] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_explicit_split_policy_carveouts_under_bwrap ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+
+
+[093] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_getent (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_getent ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[094] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_aws_config_expects' (1066) panicked at linux-sandbox/tests/suite/sandbox.rs:939:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[095] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_codex_config_toml_expects' (1090) panicked at linux-sandbox/tests/suite/sandbox.rs:939:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[096] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_blocks_metadata_writes_inside_writable_root::_git_config_expects' (1114) panicked at linux-sandbox/tests/suite/sandbox.rs:939:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+     (
+    <    1,
+    >    0,
+    >    "protected",
+         "",
+    <    "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[097] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_nc (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_nc ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[098] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_ping (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_ping ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[099] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_root_read_carveouts_under_bwrap ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+
+
+[100] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_ssh (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_ssh ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[101] linked codex-linux-sandbox::all suite::sandbox::sandbox_blocks_wget (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_wget ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[102] linked codex-linux-sandbox::all suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.04s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_ignores_missing_writable_roots_under_bwrap' (1237) panicked at linux-sandbox/tests/suite/sandbox.rs:720:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[103] linked codex-linux-sandbox::all suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_inner_stage_rejects_retained_capabilities ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+    skipping capability test: unprivileged user namespaces are unavailable
+
+
+[104] linked codex-linux-sandbox::all suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata (exit 0)
+running 1 test
+    Python 3.13.14
+    test suite::sandbox::sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+    skipping bwrap test: git or python3 is unavailable
+
+
+[105] linked codex-linux-sandbox::all suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_reenables_writable_subpaths_under_unreadable_parents' (1304) panicked at linux-sandbox/tests/suite/sandbox.rs:1488:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[106] linked codex-linux-sandbox::all suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_rejects_symlinked_synthetic_mount_registry ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+
+
+[107] linked codex-linux-sandbox::all suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_reports_codex_symlink_build_failure_without_panicking ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+
+
+[108] linked codex-linux-sandbox::all suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry (exit 100)
+running 1 test
+    test suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandbox_starts_with_denied_tmp_without_exposing_registry' (1373) panicked at linux-sandbox/tests/suite/sandbox.rs:1391:13:
+    assertion failed: `(left == right)`: stderr: bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+
+    Diff < left / right > :
+     (
+    <    1,
+    <    "",
+    >    0,
+    >    "project instructions\n",
+     )
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[109] linked codex-linux-sandbox::all suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities (exit 100)
+running 1 test
+    test suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::sandboxed_command_has_no_effective_or_permitted_capabilities' (1397) panicked at linux-sandbox/tests/suite/sandbox.rs:759:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[110] linked codex-linux-sandbox::all suite::sandbox::test_dev_null_write (exit 100)
+running 1 test
+    test suite::sandbox::test_dev_null_write ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_dev_null_write
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_dev_null_write' (1421) panicked at linux-sandbox/tests/suite/sandbox.rs:611:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[111] linked codex-linux-sandbox::all suite::sandbox::test_no_new_privs_is_enabled (exit 100)
+running 1 test
+    test suite::sandbox::test_no_new_privs_is_enabled ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_no_new_privs_is_enabled
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_no_new_privs_is_enabled' (1445) panicked at linux-sandbox/tests/suite/sandbox.rs:738:5:
+    assertion failed: `(left == right)`
+
+    Diff < left / right > :
+    <1
+    >0
+
+
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[112] linked codex-linux-sandbox::all suite::sandbox::test_root_read (exit 100)
+running 1 test
+    stdout:
+
+    stderr:
+    bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+    test suite::sandbox::test_root_read ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_root_read
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_root_read' (1465) panicked at linux-sandbox/tests/suite/sandbox.rs:80:9:
+    exit code: 1
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[113] linked codex-linux-sandbox::all suite::sandbox::test_timeout (exit 100)
+running 1 test
+    stdout:
+
+    stderr:
+    bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+    test suite::sandbox::test_timeout - should panic ... FAILED
+
+    failures:
+
+    ---- suite::sandbox::test_timeout stdout ----
+    note: panic did not contain expected string
+          panic message: "exit code: 1"
+     expected substring: "Sandbox(Timeout"
+
+    failures:
+        suite::sandbox::test_timeout
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.01s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_timeout' (1485) panicked at linux-sandbox/tests/suite/sandbox.rs:80:9:
+    exit code: 1
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[114] linked codex-linux-sandbox::all suite::sandbox::test_writable_root (exit 100)
+running 1 test
+    stdout:
+
+    stderr:
+    bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.
+
+    test suite::sandbox::test_writable_root ... FAILED
+
+    failures:
+
+    failures:
+        suite::sandbox::test_writable_root
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+
+    thread 'suite::sandbox::test_writable_root' (1505) panicked at linux-sandbox/tests/suite/sandbox.rs:80:9:
+    exit code: 1
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[030] follow codex-cli::doctor_enterprise_network network_only_config_failure_human_output (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: cli/tests/snapshots/doctor_enterprise_network__network_only_config_failure_human_output.snap
+    Snapshot: network_only_config_failure_human_output
+    Source: cli/tests/doctor_enterprise_network.rs:246
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: stdout
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-Codex Doctor v0.0.0
+              1 │+Codex Doctor v0.166.0
+        2     2 │
+        3     3 │ Notes
+        4     4 │    [XX] config       config could not be loaded - Fix the reported config error, then rerun codex doctor.
+        5     5 │ -------------------------------------------------------------
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test network_only_config_failure_human_output ... FAILED
+
+    failures:
+
+    failures:
+        network_only_config_failure_human_output
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.09s
+
+  stderr ───
+
+    thread 'network_only_config_failure_human_output' (240) panicked at cli/tests/doctor_enterprise_network.rs:246:5:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/cli/tests/snapshots/doctor_enterprise_network__network_only_config_failure_human_output.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[031] follow codex-cli::doctor_enterprise_network network_only_human_output (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: cli/tests/snapshots/doctor_enterprise_network__network_only_human_output.snap
+    Snapshot: network_only_human_output
+    Source: cli/tests/doctor_enterprise_network.rs:223
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: stdout
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-Codex Doctor v0.0.0
+              1 │+Codex Doctor v0.166.0
+        2     2 │
+        3     3 │ Configuration
+        4     4 │   [ok] config       loaded
+        5     5 │
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test network_only_human_output ... FAILED
+
+    failures:
+
+    failures:
+        network_only_human_output
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.07s
+
+  stderr ───
+
+    thread 'network_only_human_output' (269) panicked at cli/tests/doctor_enterprise_network.rs:223:5:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/cli/tests/snapshots/doctor_enterprise_network__network_only_human_output.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[055] follow codex-linux-sandbox::all suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap (exit 0)
+running 1 test
+    test suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s
+
+
+
+[115] follow codex-tui::all suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features (exit 100)
+running 1 test
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Snapshot Summary ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Snapshot file: tui/tests/suite/snapshots/all__suite__daemon_compatibility__daemon_feature_mismatch.snap
+    Snapshot: daemon_feature_mismatch
+    Source: tui/tests/suite/daemon_compatibility.rs:86
+    ────────────────────────────────────────────────────────────────────────────────
+    Expression: warning
+    ────────────────────────────────────────────────────────────────────────────────
+    -old snapshot
+    +new results
+    ────────────┬───────────────────────────────────────────────────────────────────
+        1       │-⚠ Running without the shared background server: This session requires api_key_model_discovery to be enabled.
+              1 │+⚠ Running without the shared background server: This session requires
+    ────────────┴───────────────────────────────────────────────────────────────────
+    test suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features ... FAILED
+
+    failures:
+
+    failures:
+        suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 26 filtered out; finished in 5.58s
+
+  stderr ───
+
+    thread 'suite::daemon_compatibility::incompatible_daemon_can_run_embedded_for_explicit_features' (322) panicked at tui/tests/suite/daemon_compatibility.rs:86:9:
+    called `Result::unwrap()` on an `Err` value: FileIo(Os { code: 30, kind: ReadOnlyFilesystem, message: "Read-only file system" }, "/nix/store/yf28lad94yw3fm0yc2yf46ibwwwn4524-codex-test-files-0.166.0/src/codex-rs/tui/tests/suite/snapshots/all__suite__daemon_compatibility__daemon_feature_mismatch.snap.new")
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+[098] follow codex-linux-sandbox::all suite::sandbox::sandbox_blocks_ping (exit 0)
+running 1 test
+    test suite::sandbox::sandbox_blocks_ping ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.02s
+
+  stderr ───
+    [linux-sandbox/tests/suite/sandbox.rs:866:5] &output.stderr.text = "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+    [linux-sandbox/tests/suite/sandbox.rs:867:5] &output.stdout.text = ""
+    [linux-sandbox/tests/suite/sandbox.rs:868:5] &output.exit_code = 1
+
+
+[010] follow codex-cli::app_server_daemon managed_daemon_restarts_from_deleted_working_directory (exit 100)
+running 1 test
+    test managed_daemon_restarts_from_deleted_working_directory ... FAILED
+
+    failures:
+
+    failures:
+        managed_daemon_restarts_from_deleted_working_directory
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+  stderr ───
+    Error: No such file or directory (os error 2)
+
+
+[055] write codex-linux-sandbox::all suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap (exit 0)
+running 1 test
+    test suite::bwrap_path::full_disk_write_with_managed_network_does_not_probe_writable_bwrap ... ok
+
+    test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.03s

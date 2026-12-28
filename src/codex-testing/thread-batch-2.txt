@@ -1,0 +1,30 @@
+1 self/statm': No such file or directory
+ls: cannot access '/proc/sys/kernel/random/boot_id': No such file or directory
+/proc/sys/kernel/overflowgid  /proc/sys/kernel/overflowuid
+0 []0;root@asterinas: ~root@asterinas:~]#
+codex-app-server::all suite::v2::thread_start::thread_start_creates_thread_and_emits_started
+0 kEnabled": Null, "turns": Array []}}) })
+
+────────────
+     Summary [   0.483s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_rejects_relative_environment_cwd_as_invalid_request
+0 indows path syntax" }, id: Integer(1) })
+
+────────────
+     Summary [   0.209s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_respects_project_config_from_cwd
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.241s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_resume_with_removed_permission_profile_uses_configured_default
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   0.898s] 1 test run: 1 passed, 1678 skipped
+Traceback (most recent call last):
+  File "/tmp/app-next.py", line 11, in <module>
+    exec(s)
+    ~~~~^^^
+  File "<string>", line 17, in <module>
+AssertionError

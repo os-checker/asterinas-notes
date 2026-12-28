@@ -1,0 +1,49 @@
+1 self/statm': No such file or directory
+ls: cannot access '/proc/sys/kernel/random/boot_id': No such file or directory
+/proc/sys/kernel/overflowgid  /proc/sys/kernel/overflowuid
+0 []0;root@asterinas: ~root@asterinas:~]#
+codex-app-server::all suite::v2::thread_start::thread_start_accepts_absolute_runtime_workspace_roots
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.513s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_ephemeral_remains_pathless
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.237s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_history_mode_accepts_legacy_and_paginated
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.245s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_paginated_resume_restores_usage_without_loading_turns
+0 kEnabled": Null, "turns": Array []}}) })
+
+────────────
+     Summary [   0.552s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::cold_resume_restores_profile_selected_by_settings_update
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   0.582s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::inheriting_fork_requires_loaded_parent
+0 es a loaded parent" }, id: Integer(1) })
+
+────────────
+     Summary [   0.199s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::thread_fork_creates_new_thread_and_emits_started
+0 kEnabled": Null, "turns": Array []}}) })
+
+────────────
+     Summary [   0.261s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_basic_empty
+0 rsor": Null, "backwardsCursor": Null} })
+
+────────────
+     Summary [   0.207s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_list_created_at_tie_breaks_by_uuid
+0 : String("2025-02-01T09:59:59.999Z")} })
+
+────────────
+     Summary [   0.224s] 1 test run: 1 passed, 1678 skipped

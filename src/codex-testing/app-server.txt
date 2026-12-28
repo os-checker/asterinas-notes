@@ -1,0 +1,78 @@
+2026-12-27  codex-app-server::all 失败诊断摘录。编号与用例名为索引，保留错误、断言及摘要行，移除终端控制序列。
+
+[124] suite::conversation_summary::get_conversation_summary_by_thread_id_reads_pathless_store_thread
+    thread 'suite::conversation_summary::get_conversation_summary_by_thread_id_reads_pathless_store_thread' (269) has overflowed its stack
+    fatal runtime error: stack overflow, aborting
+    (test aborted with signal 6: SIGABRT)
+     Summary [   0.270s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[129] suite::v2::command_exec::command_exec_accepts_permission_profile
+    thread 'suite::v2::command_exec::command_exec_accepts_permission_profile' (529) panicked at app-server/tests/suite/v2/command_exec.rs:290:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.254s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[131] suite::v2::command_exec::command_exec_enforces_managed_deny_read_requirements
+    thread 'suite::v2::command_exec::command_exec_enforces_managed_deny_read_requirements' (622) panicked at app-server/tests/suite/v2/command_exec.rs:371:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.249s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[132] suite::v2::command_exec::command_exec_env_overrides_merge_with_server_environment_and_support_unset
+    thread 'suite::v2::command_exec::command_exec_env_overrides_merge_with_server_environment_and_support_unset' (672) panicked at app-server/tests/suite/v2/command_exec.rs:190:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.223s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[133] suite::v2::command_exec::command_exec_non_streaming_respects_output_cap
+    thread 'suite::v2::command_exec::command_exec_non_streaming_respects_output_cap' (720) panicked at app-server/tests/suite/v2/command_exec.rs:855:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap",
+     Summary [   0.228s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[134] suite::v2::command_exec::command_exec_permission_profile_does_not_reuse_default_network_proxy
+    thread 'suite::v2::command_exec::command_exec_permission_profile_does_not_reuse_default_network_proxy' (767) panicked at app-server/tests/suite/v2/command_exec.rs:502:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.228s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[135] suite::v2::command_exec::command_exec_permission_profile_project_roots_use_command_cwd
+    thread 'suite::v2::command_exec::command_exec_permission_profile_project_roots_use_command_cwd' (814) panicked at app-server/tests/suite/v2/command_exec.rs:560:5:
+    assertion failed: `(left == right)`: parent cwd write should fail under command project-root profile: CommandExecResponse { exit_code: 1, stdout: "", stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n" }
+     Summary [   0.238s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[136] suite::v2::command_exec::command_exec_permission_profile_starts_selected_network_proxy
+    thread 'suite::v2::command_exec::command_exec_permission_profile_starts_selected_network_proxy' (862) panicked at app-server/tests/suite/v2/command_exec.rs:454:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.235s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[137] suite::v2::command_exec::command_exec_pipe_streams_output_and_accepts_write
+    Error: timed out waiting for stdout containing "out-start\n" and stderr containing "err-start\n" in command/exec output for pipe-1; collected stdout="", stderr="bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+     Summary [  10.213s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[138] suite::v2::command_exec::command_exec_process_ids_are_connection_scoped_and_disconnect_terminates_process
+    Error: timed out waiting for websocket ready output in command/exec output for shared-process; collected stdout="", stderr="bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n"
+     Summary [  10.219s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[144] suite::v2::command_exec::command_exec_streaming_does_not_buffer_output
+    Error: timed out waiting for capped stdout in command/exec output for stream-cap-1; collected stdout="", stderr="bwrap"
+     Summary [  10.202s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[145] suite::v2::command_exec::command_exec_tty_implies_streaming_and_reports_pty_output
+    Error: timed out waiting for stdout containing "tty\n" in command/exec output for tty-1; collected stdout="bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n", stderr=""
+     Summary [  10.221s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[146] suite::v2::command_exec::command_exec_tty_supports_initial_size_and_resize
+    Error: timed out waiting for stdout containing "start:31 101\n" in command/exec output for tty-size-1; collected stdout="bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n", stderr=""
+     Summary [  10.224s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[147] suite::v2::command_exec::command_exec_without_process_id_keeps_buffered_compatibility
+    thread 'suite::v2::command_exec::command_exec_without_process_id_keeps_buffered_compatibility' (1357) panicked at app-server/tests/suite/v2/command_exec.rs:126:5:
+    assertion failed: `(left == right)`
+    <    stderr: "bwrap: Creating new namespace failed, likely because the kernel does not support user namespaces.  bwrap must be installed setuid on such systems.\n",
+     Summary [   0.232s] 1 test run: 0 passed, 1 failed, 1678 skipped
+
+[150] suite::v2::connection_handling_stdio::stdio_sigterm_times_out_with_blocked_stderr
+    Error: blocked stderr prevented SIGTERM shutdown
+     Summary [  57.582s] 1 test run: 0 passed, 1 failed, 1678 skipped

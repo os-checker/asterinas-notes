@@ -1,0 +1,49 @@
+1 self/statm': No such file or directory
+ls: cannot access '/proc/sys/kernel/random/boot_id': No such file or directory
+/proc/sys/kernel/overflowgid  /proc/sys/kernel/overflowuid
+0 []0;root@asterinas: ~root@asterinas:~]#
+codex-app-server::all suite::v2::thread_start::thread_start_without_selected_environment_includes_only_global_instruction_source
+0 352475), "durationMs": Number(158)}}) })
+
+────────────
+     Summary [   0.642s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_start::thread_start_with_read_only_sandbox_does_not_persist_project_trust
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.182s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::thread_resume_warns_for_paginated_full_history_hydration
+0 : Null, "itemsBackwardsCursor": Null} })
+
+────────────
+     Summary [   0.292s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_resume::thread_resume_with_empty_path_uses_running_thread_id
+0 nd\":\"itemsByCreatedAtOrdinal\"}}")} })
+
+────────────
+     Summary [   0.671s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::thread_fork_tracks_thread_initialized_analytics
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.407s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_fork::thread_fork_with_empty_path_uses_thread_id
+0 Mode": String("explicitRequestOnly")} })
+
+────────────
+     Summary [   0.251s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_search_filters_by_source_kind
+0 : String("2025-02-01T10:59:59.999Z")} })
+
+────────────
+     Summary [   0.228s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_search_matches_json_escaped_content
+0 : String("2025-01-02T09:59:59.999Z")} })
+
+────────────
+     Summary [   0.210s] 1 test run: 1 passed, 1678 skipped
+codex-app-server::all suite::v2::thread_list::thread_search_returns_content_matches
+0 : String("2025-01-02T11:59:59.999Z")} })
+
+────────────
+     Summary [   0.245s] 1 test run: 1 passed, 1678 skipped
